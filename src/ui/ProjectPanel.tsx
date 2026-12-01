@@ -1,0 +1,357 @@
+import { useState } from 'react'
+import { AREAS, GENRE_BY_ID, MARKETING, SIZE_BY_ID, TOPIC_BY_ID, type Area, type SizeId } from '../sim/data'
+import * as E from '../sim/engine'
+import type { ContractOffer, Employee, MmoModel, Project, State } from '../sim/types'
+import { act } from '../store'
+import { Bar, money, num, pct } from './bits'
+
+export interface Preset { kind: 'sequel' | 'remaster'; ref: number }
+
+const AREA_LABEL: Record<Area, string> = { gameplay: 'Gameplay', story: 'Story', world: 'World', graphics: 'Graphics', audio: 'Audio', tech: 'Tech / AI' }
+const even = () => Object.fromEntries(AREAS.map(a => [a, 50])) as Record<Area, number>
+
+function FocusSliders({ alloc, onChange }: { alloc: Record<Area, number>; onChange: (a: Record<Area, number>) => void }) {
+  const total = AREAS.reduce((s, a) => s + alloc[a], 0) || 1
+  return (
+    <div className="sliders">
+      {AREAS.map(a => (
+        <label key={a} className="slider">
+          <span>{AREA_LABEL[a]}</span>
+          <input type="range" min={0} max={100} value={Math.round(alloc[a])} onChange={e => onChange({ ...alloc, [a]: +e.target.value })} />
+          <b>{pct(alloc[a] / total)}</b>
+        </label>
+      ))}
+    </div>
+  )
+}
+
+function assignmentLabel(s: State, e: Employee) {
+  if (e.assignment === 'idle') return 'idle'
+  const p = E.projectOf(s, e)
+  if (p) return p.name
+  if (e.assignment.startsWith('live:')) return 'live ops'
+  if (e.assignment.startsWith('support:')) return 'support'
+  return e.assignment
+}
+
+/** Pick who works on a project. Defaults to the idle bench. */
+function TeamPicker({ s, team, setTeam, ideal }: { s: State; team: number[]; setTeam: (t: number[]) => void; ideal?: number }) {
+  const toggle = (id: number) => setTeam(team.includes(id) ? team.filter(x => x !== id) : [...team, id])
+  return (
+    <fieldset>
+      <legend>Team ({team.length}{ideal ? ` · ideal ${ideal}, max useful ${Math.ceil(ideal * 1.5)}` : ''})</legend>
+      <div className="chips">
+        {s.employees.map(e => (
+          <label key={e.id} className={`chip ${team.includes(e.id) ? 'on' : ''}`} title={`design ${Math.round(e.design)} · tech ${Math.round(e.tech)} · art ${Math.round(e.art)}`}>
+            <input type="checkbox" checked={team.includes(e.id)} onChange={() => toggle(e.id)} />
+            {e.name.split(' ')[0]} <small>{assignmentLabel(s, e)}</small>
+          </label>
+        ))}
+      </div>
+    </fieldset>
+  )
+}
+const benchIds = (s: State) => s.employees.filter(e => e.assignment === 'idle' || (e.assignment.startsWith('dev:') && !E.projectOf(s, e))).map(e => e.id)
+
+function RivalWatch({ s, genre }: { s: State; genre: string }) {
+  const w = E.week(s)
+  const upcoming = s.rivals.filter(r => r.next && !r.owned).map(r => ({ r, n: r.next! })).sort((a, b) => a.n.week - b.n.week)
+  if (!upcoming.length) return null
+  return (
+    <div className="rival-watch">
+      <b>Upcoming rival releases</b>
+      {upcoming.slice(0, 5).map(({ r, n }) => (
+        <div key={r.id} className={n.genre === genre ? 'clash' : ''}>
+          <span className="dot" style={{ background: r.color }} /> {n.name} <small className="muted">· {r.name} · {GENRE_BY_ID[n.genre].name} · in {n.week - w} wk</small>
+          {n.genre === genre && <small className="warn"> same genre!</small>}
+        </div>
+      ))}
+    </div>
+  )
+}
+
+function Planner({ s, preset, clearPreset, onDone }: { s: State; preset: Preset | null; clearPreset: () => void; onDone: () => void }) {
+  const ref = preset ? s.games.find(g => g.id === preset.ref) : undefined
+  const genres = E.unlockedGenres(s)
+  const topics = E.unlockedTopics(s)
+  const sizes = E.unlockedSizes(s)
+  const plats = E.availablePlatforms(s)
+  const series = ref ? s.games.filter(g => g.franchise === ref.franchise) : []
+  const [name, setName] = useState(() => !ref ? E.randomTitle() : preset!.kind === 'remaster' ? `${ref.name} Remastered` : `${s.games.find(g => g.id === ref.franchise)?.name ?? ref.name} ${Math.max(...series.map(g => g.entry)) + 1}`)
+  const [topic, setTopic] = useState(ref?.topic ?? topics[0])
+  const [genre, setGenre] = useState(ref?.genre ?? genres[0])
+  const [size, setSize] = useState<SizeId>(ref && sizes.includes(ref.size) ? ref.size : 'small')
+  const [platforms, setPlatforms] = useState<string[]>(['pc'])
+  const [alloc, setAlloc] = useState(() => (ref ? Object.fromEntries(AREAS.map(a => [a, GENRE_BY_ID[ref.genre].ideal[a] * 100])) as Record<Area, number> : even()))
+  const [mmoModel, setMmoModel] = useState<MmoModel>('sub')
+  const [publisher, setPublisher] = useState<string>('')
+  const [team, setTeam] = useState<number[]>(() => benchIds(s))
+  const [err, setErr] = useState<string | null>(null)
+
+  const locked = !!ref
+  const spec: E.ProjectSpec = {
+    name, topic, genre, size: preset?.kind === 'remaster' && ref ? ref.size : size,
+    platforms: platforms.filter(id => plats.some(p => p.id === id)), alloc, mmoModel,
+    kind: preset?.kind ?? 'new', ref: ref?.id ?? null, publisher: publisher || null, team,
+  }
+  const pubs = E.publishersFor(s, spec.size)
+  const deal = pubs.find(p => p.id === publisher)
+  const cost = E.projectCost(s, spec)
+  const blocker = E.canStart(s, spec)
+  const total = AREAS.reduce((sum, a) => sum + alloc[a], 0) || 1
+  const norm = Object.fromEntries(AREAS.map(a => [a, alloc[a] / total])) as Record<Area, number>
+  const togglePlat = (id: string) => setPlatforms(p => (p.includes(id) ? p.filter(x => x !== id) : [...p, id]))
+  const start = () => {
+    const e = act(st => E.startProject(st, spec))
+    setErr(e)
+    if (!e) { clearPreset(); onDone() }
+  }
+
+  return (
+    <div className="planner">
+      <div className="row between">
+        <h2>{preset?.kind === 'sequel' ? 'Plan a sequel' : preset?.kind === 'remaster' ? 'Plan a remaster' : 'Plan a new game'}</h2>
+        <div className="row">
+          {preset && <button className="ghost" onClick={clearPreset}>New game instead</button>}
+          <button className="ghost" onClick={() => { clearPreset(); onDone() }}>✕ Close</button>
+        </div>
+      </div>
+      {ref && (
+        <p className="hint">
+          {preset!.kind === 'sequel'
+            ? <>Sequel to <b>{ref.name}</b> ({ref.score.toFixed(1)}). Fans bring hype, but it must <b>beat the original's content</b> or reviewers call it more of the same. Releasing entries too close together causes franchise fatigue.</>
+            : <>Remaster of <b>{ref.name}</b> ({ref.score.toFixed(1)}). Half the budget, ~45% of the dev time, with a head start on content and nostalgia hype.</>}
+        </p>
+      )}
+      <div className="row">
+        <label className="grow">Title<input value={name} onChange={e => setName(e.target.value)} maxLength={40} /></label>
+        <button className="ghost" onClick={() => setName(E.randomTitle())} title="Random title">🎲</button>
+      </div>
+      <div className="row">
+        <label className="grow">Topic
+          <select value={topic} onChange={e => setTopic(e.target.value)} disabled={locked}>
+            {(locked ? [topic] : topics).map(t => <option key={t} value={t}>{TOPIC_BY_ID[t].name}{s.trend.topic === t ? ' 🔥' : ''}</option>)}
+          </select>
+        </label>
+        <label className="grow">Genre
+          <select value={genre} onChange={e => setGenre(e.target.value)} disabled={locked}>
+            {(locked ? [genre] : genres).map(g => <option key={g} value={g}>{GENRE_BY_ID[g].name}{s.trend.genre === g ? ' 🔥' : ''}</option>)}
+          </select>
+        </label>
+        <label className="grow">Size
+          <select value={spec.size} onChange={e => setSize(e.target.value as SizeId)} disabled={preset?.kind === 'remaster'}>
+            {sizes.map(z => <option key={z} value={z}>{SIZE_BY_ID[z].name} ({SIZE_BY_ID[z].minTeam}+ devs)</option>)}
+          </select>
+        </label>
+      </div>
+      <RivalWatch s={s} genre={genre} />
+      <TeamPicker s={s} team={team} setTeam={setTeam} ideal={SIZE_BY_ID[spec.size].idealTeam} />
+      <fieldset>
+        <legend>Platforms (up to 3)</legend>
+        <div className="chips">
+          {plats.map(p => (
+            <label key={p.id} className={`chip ${platforms.includes(p.id) ? 'on' : ''} ${spec.size === 'mmo' && !p.mmo ? 'disabled' : ''}`} style={{ '--c': p.color } as React.CSSProperties}>
+              <input type="checkbox" checked={platforms.includes(p.id)} disabled={spec.size === 'mmo' && !p.mmo} onChange={() => togglePlat(p.id)} />
+              {p.name} <small>{num(E.platformUsers(s, p))} users · {p.license ? money(p.license) : 'free'}{p.retire && p.retire - E.year(s) <= 2 ? ' · ending soon' : ''}</small>
+            </label>
+          ))}
+        </div>
+      </fieldset>
+      {spec.size === 'mmo' && (
+        <fieldset>
+          <legend>Business model</legend>
+          <div className="chips">
+            {([['sub', 'Subscription', 'Steady monthly fees, smaller audience'], ['f2p', 'Free-to-play', 'Huge audience, lives on the cash shop'], ['b2p', 'Buy-to-play', 'Box sales + light shop']] as const).map(([id, label, hint]) => (
+              <label key={id} className={`chip ${mmoModel === id ? 'on' : ''}`} title={hint}>
+                <input type="radio" name="model" checked={mmoModel === id} onChange={() => setMmoModel(id)} />{label}
+              </label>
+            ))}
+          </div>
+        </fieldset>
+      )}
+      <fieldset>
+        <legend>Publishing</legend>
+        <div className="chips">
+          <label className={`chip ${!publisher ? 'on' : ''}`}><input type="radio" name="pub" checked={!publisher} onChange={() => setPublisher('')} />Self-publish <small>keep 100%</small></label>
+          {pubs.map(p => (
+            <label key={p.id} className={`chip ${publisher === p.id ? 'on' : ''} ${p.locked ? 'disabled' : ''}`}
+              title={p.locked ? `Needs reputation ${p.minRep}+ and ${p.minFans.toLocaleString()} fans` : `+${p.hype} launch hype`}>
+              <input type="radio" name="pub" checked={publisher === p.id} disabled={p.locked} onChange={() => setPublisher(p.id)} />
+              {p.name} <small>{money(p.advanceCash)} advance · takes {pct(p.cut)}</small>
+            </label>
+          ))}
+        </div>
+        <p className="muted small-print">Your reputation: {E.reputation(s).toFixed(1)}. Publishers pay up front and add hype, but keep a share of every sale forever.</p>
+      </fieldset>
+      <fieldset>
+        <legend>Development focus</legend>
+        <FocusSliders alloc={alloc} onChange={setAlloc} />
+        {E.has(s, 'analytics') ? (
+          <p className="hint">📊 Genre fit <b>{pct(E.genreFit(norm, genre))}</b> · Topic combo <b>{E.comboFit(topic, genre) === 1 ? 'great' : E.comboFit(topic, genre) > 0.5 ? 'okay' : 'odd'}</b></p>
+        ) : <p className="hint muted">Research Player Analytics to see how well your focus fits the genre.</p>}
+      </fieldset>
+      <div className="row end">
+        <span className="muted">Budget & licenses: <b>{money(cost)}</b>{deal && <> · advance <b>+{money(deal.advanceCash)}</b></>}</span>
+        <button className="primary" disabled={!!blocker} title={blocker ?? ''} onClick={start}>Start development</button>
+      </div>
+      {(err || blocker) && <p className="error">{err || blocker}</p>}
+    </div>
+  )
+}
+
+function TeamRow({ s, p }: { s: State; p: Project }) {
+  const team = E.projectTeam(s, p)
+  const bench = s.employees.filter(e => !team.includes(e))
+  return (
+    <div className="chips">
+      {team.map(e => (
+        <span key={e.id} className="chip on">{e.name.split(' ')[0]}{e.away ? ' (away)' : ''}
+          <button className="x" onClick={() => act(st => E.assign(st, e.id, 'idle'))} aria-label={`Remove ${e.name}`}>×</button>
+        </span>
+      ))}
+      {bench.length > 0 && (
+        <select value="" onChange={ev => ev.target.value && act(st => E.assign(st, +ev.target.value, `dev:${p.id}`))}>
+          <option value="">+ Add someone…</option>
+          {bench.map(e => <option key={e.id} value={e.id}>{e.name} ({assignmentLabel(s, e)})</option>)}
+        </select>
+      )}
+    </div>
+  )
+}
+
+function ContractProgress({ s, p }: { s: State; p: Project }) {
+  const c = p.contract!
+  const left = c.deadline - E.week(s)
+  return (
+    <>
+      <p className="muted">Client: {c.client} · pays <b>{money(c.pay)}</b> · late penalty {money(c.penalty)}</p>
+      {Object.entries(c.req).map(([a, need]) => (
+        <div key={a} className="mini-row"><span>{AREA_LABEL[a as Area]}</span><Bar value={p.points[a as Area]} max={need ?? 1} color="var(--ok)" label={`${Math.round(p.points[a as Area])}/${need}`} /></div>
+      ))}
+      <p className={left <= 1 ? 'error' : 'muted'}>{left >= 0 ? `${left} week${left === 1 ? '' : 's'} until the deadline` : 'Overdue!'}</p>
+    </>
+  )
+}
+
+function ProjectDetail({ s, p }: { s: State; p: Project }) {
+  const size = SIZE_BY_ID[p.size]
+  const team = E.teamOn(s, `dev:${p.id}`)
+  const left = E.daysLeft(s, p)
+  const pts = AREAS.reduce((sum, a) => sum + p.points[a], 0)
+  const maxPt = Math.max(1, ...AREAS.map(a => p.points[a]))
+  const ref = p.ref !== null ? s.games.find(g => g.id === p.ref) : undefined
+  if (p.contract) return (
+    <div className="progress-panel">
+      <ContractProgress s={s} p={p} />
+      <h3>Team</h3>
+      <TeamRow s={s} p={p} />
+      <div className="row end">
+        <button className="danger ghost" onClick={() => confirm('Abandon this contract? The client will charge the penalty.') && act(st => E.cancelProject(st, p.id))}>Abandon contract</button>
+      </div>
+    </div>
+  )
+  return (
+    <div className="progress-panel">
+      <p className="muted">{size.name} {TOPIC_BY_ID[p.topic].name} {GENRE_BY_ID[p.genre].name} · {p.platforms.map(id => E.platformById(s, id).name).join(', ')}</p>
+      <div className="chips small">
+        {p.kind !== 'new' && ref && <span className="chip on">{p.kind === 'sequel' ? 'Sequel to' : 'Remaster of'} {ref.name}</span>}
+        {p.publisher && <span className="chip on">{p.publisher.name} · {pct(p.publisher.cut)} cut</span>}
+        {p.overpromised && <span className="chip on" style={{ '--c': 'var(--bad)' } as React.CSSProperties}>Big promises made</span>}
+      </div>
+      {p.phase === 'dev' && <p className="muted">~{Number.isFinite(left) ? Math.ceil(left / 7) : '∞'} weeks left at this team size</p>}
+      <h3>Team <small className="muted">{team.length} working · ideal {size.idealTeam}{team.length > size.idealTeam * 1.5 ? ' · too many cooks!' : ''}</small></h3>
+      <TeamRow s={s} p={p} />
+      {!team.length && <p className="error">Nobody is working on this — the project is stalled.</p>}
+      <div className="grid2">
+        <div>
+          <h3>Design points <small className="muted">{Math.round(pts)}</small></h3>
+          {AREAS.map(a => <div key={a} className="mini-row"><span>{AREA_LABEL[a]}</span><Bar value={p.points[a]} max={maxPt} label={Math.round(p.points[a])} /></div>)}
+        </div>
+        <div>
+          <h3>Status</h3>
+          <div className="mini-row"><span>Bugs</span><Bar value={p.bugs} max={Math.max(10, pts * 0.4)} color="var(--bad)" label={Math.round(p.bugs)} /></div>
+          <div className="mini-row"><span>Hype</span><Bar value={p.hype} color="var(--hype)" label={Math.round(p.hype)} /></div>
+          <label className="toggle">
+            <input type="checkbox" checked={p.crunch} onChange={e => act(st => E.setCrunch(st, p.id, e.target.checked))} />
+            🔥 Crunch <small className="muted">+35% output, +20% speed, more bugs, burns energy & morale{p.crunchWeeks > 0 ? ` · ${p.crunchWeeks} wk so far` : ''}</small>
+          </label>
+          <h3>Marketing</h3>
+          <div className="row wrap">
+            {MARKETING.map(m => (
+              <button key={m.id} disabled={(m.requires && !E.has(s, m.requires)) || s.cash < m.cost} onClick={() => act(st => E.marketing(st, p.id, m.id))}
+                title={m.requires && !E.has(s, m.requires) ? 'Needs research' : `+${m.hype} hype`}>
+                {m.name} <small>{money(m.cost)}</small>
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
+      <RivalWatch s={s} genre={p.genre} />
+      <h3>Focus <small className="muted">(adjustable mid-development)</small></h3>
+      <FocusSliders alloc={Object.fromEntries(AREAS.map(a => [a, p.alloc[a] * 100])) as Record<Area, number>} onChange={a => act(st => E.setAlloc(st, p.id, a))} />
+      <div className="row end">
+        <button className="danger ghost" onClick={() => confirm('Cancel this project? Spent budget is lost.') && act(st => E.cancelProject(st, p.id))}>Cancel project</button>
+        <button className="primary" disabled={p.phase !== 'polish'} onClick={() => act(st => E.releaseProject(st, p.id))}>🚀 Release game</button>
+      </div>
+    </div>
+  )
+}
+
+function ProjectCard({ s, p, open, onToggle }: { s: State; p: Project; open: boolean; onToggle: () => void }) {
+  const label = p.contract ? `Contract · ${Math.round(p.progress * 100)}%` : p.phase === 'dev' ? `${Math.round(p.progress * 100)}%` : `Polishing · ${Math.round(p.bugs)} bugs`
+  return (
+    <div className={`card project ${open ? 'open' : ''}`}>
+      <button className="project-head" onClick={onToggle} aria-expanded={open}>
+        <span className="grow">
+          <b>{p.name}</b>
+          <small className="muted"> · {E.projectTeam(s, p).length} people{p.crunch ? ' · 🔥 crunch' : ''}</small>
+        </span>
+        <span className={`phase ${p.contract ? 'contract' : p.phase}`}>{label}</span>
+      </button>
+      <Bar value={p.progress} max={1} color={p.contract ? 'var(--ok)' : 'var(--good)'} />
+      {open && <ProjectDetail s={s} p={p} />}
+    </div>
+  )
+}
+
+function OfferCard({ s, o }: { s: State; o: ContractOffer }) {
+  const [picking, setPicking] = useState(false)
+  const [team, setTeam] = useState<number[]>(() => benchIds(s))
+  const [err, setErr] = useState<string | null>(null)
+  const full = s.projects.length >= E.maxProjects(s)
+  return (
+    <div className="card research">
+      <b>{o.title}</b>
+      <p className="muted">{o.client} · {o.weeks} weeks · expires in {o.expires - E.week(s)}w</p>
+      <p>{Object.entries(o.req).map(([a, n]) => `${AREA_LABEL[a as Area]} ${n}`).join(' · ')}</p>
+      <p><b>{money(o.pay)}</b> <small className="muted">· penalty {money(o.penalty)}</small></p>
+      {picking && <TeamPicker s={s} team={team} setTeam={setTeam} />}
+      {err && <p className="error">{err}</p>}
+      <button disabled={full} title={full ? 'No free project slot' : ''} onClick={() => picking ? setErr(act(st => E.acceptContract(st, o.id, team))) : setPicking(true)}>
+        {picking ? 'Sign contract' : 'Accept…'}
+      </button>
+    </div>
+  )
+}
+
+export function ProjectPanel({ s, preset, clearPreset }: { s: State; preset: Preset | null; clearPreset: () => void }) {
+  const [planning, setPlanning] = useState(false)
+  const [openId, setOpenId] = useState<number | null>(null)
+  const slots = E.maxProjects(s)
+  const free = s.projects.length < slots
+  const showPlanner = free && (planning || !!preset || s.projects.length === 0)
+  const open = openId ?? (s.projects.length === 1 ? s.projects[0].id : null)
+  return (
+    <div>
+      <div className="row between">
+        <h2>Projects <small className="muted">{s.projects.length}/{slots} slots</small></h2>
+        {free && !showPlanner && <button className="primary" onClick={() => setPlanning(true)}>+ New game</button>}
+      </div>
+      {s.projects.map(p => <ProjectCard key={p.id} s={s} p={p} open={open === p.id} onToggle={() => setOpenId(open === p.id ? -1 : p.id)} />)}
+      {showPlanner && <div className="card"><Planner s={s} preset={preset} clearPreset={clearPreset} onDone={() => setPlanning(false)} key={`${s.games.length}-${preset?.kind}-${preset?.ref}`} /></div>}
+      {!free && <p className="hint">All project slots are busy. Bigger offices can run more projects at once.</p>}
+      <h2>Contract offers <small className="muted">guaranteed pay — if you deliver on time</small></h2>
+      <div className="research-grid">{s.contractOffers.map(o => <OfferCard key={o.id} s={s} o={o} />)}</div>
+    </div>
+  )
+}

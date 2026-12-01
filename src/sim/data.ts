@@ -1,0 +1,274 @@
+// Static game content. Everything here is tuning data — tweak freely.
+
+export const AREAS = ['gameplay', 'story', 'world', 'graphics', 'audio', 'tech'] as const
+export type Area = (typeof AREAS)[number]
+export type Skill = 'design' | 'tech' | 'art'
+
+/** How much each skill drives each focus area. */
+export const AREA_SKILL: Record<Area, Partial<Record<Skill, number>>> = {
+  gameplay: { design: 1 },
+  story: { design: 1 },
+  world: { design: 0.5, art: 0.5 },
+  graphics: { art: 1 },
+  audio: { art: 1 },
+  tech: { tech: 1 },
+}
+
+export interface Genre {
+  id: string
+  name: string
+  ideal: Record<Area, number> // ideal focus split, sums to 1
+  mmoFit: number // how well it works as an MMO
+}
+
+const g = (gameplay: number, story: number, world: number, graphics: number, audio: number, tech: number) =>
+  ({ gameplay, story, world, graphics, audio, tech })
+
+export const GENRES: Genre[] = [
+  { id: 'action', name: 'Action', ideal: g(0.3, 0.05, 0.15, 0.25, 0.1, 0.15), mmoFit: 0.6 },
+  { id: 'adventure', name: 'Adventure', ideal: g(0.1, 0.35, 0.25, 0.15, 0.1, 0.05), mmoFit: 0.4 },
+  { id: 'puzzle', name: 'Puzzle', ideal: g(0.45, 0.05, 0.1, 0.15, 0.15, 0.1), mmoFit: 0.2 },
+  { id: 'rpg', name: 'RPG', ideal: g(0.2, 0.25, 0.25, 0.1, 0.05, 0.15), mmoFit: 1 },
+  { id: 'strategy', name: 'Strategy', ideal: g(0.35, 0.1, 0.15, 0.05, 0.05, 0.3), mmoFit: 0.5 },
+  { id: 'simulation', name: 'Simulation', ideal: g(0.3, 0.05, 0.2, 0.1, 0.05, 0.3), mmoFit: 0.6 },
+  { id: 'racing', name: 'Racing', ideal: g(0.25, 0, 0.15, 0.3, 0.1, 0.2), mmoFit: 0.4 },
+  { id: 'shooter', name: 'Shooter', ideal: g(0.25, 0.05, 0.2, 0.2, 0.1, 0.2), mmoFit: 0.7 },
+]
+
+export interface Topic { id: string; name: string; good: string[]; bad: string[] }
+const t = (name: string, good: string[], bad: string[] = []): Topic =>
+  ({ id: name.toLowerCase().replace(/[^a-z]/g, ''), name, good, bad })
+
+export const TOPICS: Topic[] = [
+  t('Fantasy', ['rpg', 'adventure', 'strategy'], ['racing']),
+  t('Sci-Fi', ['shooter', 'strategy', 'rpg']),
+  t('Pirates', ['adventure', 'action', 'strategy'], ['puzzle']),
+  t('Detective', ['adventure', 'puzzle'], ['racing', 'shooter']),
+  t('Ninja', ['action'], ['simulation', 'strategy']),
+  t('Farm', ['simulation', 'puzzle'], ['shooter', 'racing']),
+  t('Medieval', ['strategy', 'rpg', 'simulation'], ['racing']),
+  t('Zombies', ['shooter', 'action'], ['racing', 'simulation']),
+  t('Space', ['simulation', 'strategy', 'shooter']),
+  t('City', ['simulation', 'strategy'], ['shooter', 'rpg']),
+  t('Cyberpunk', ['rpg', 'shooter', 'action'], ['puzzle']),
+  t('Street Racing', ['racing'], ['rpg', 'strategy', 'adventure']),
+  t('Horror', ['adventure', 'action', 'shooter'], ['racing']),
+  t('Mythology', ['rpg', 'action', 'strategy']),
+  t('Dinosaurs', ['action', 'simulation']),
+  t('Military', ['shooter', 'strategy', 'simulation'], ['puzzle']),
+  t('Post-Apocalyptic', ['rpg', 'shooter'], ['puzzle']),
+  t('Superheroes', ['action'], ['puzzle', 'simulation']),
+  t('Cooking', ['simulation', 'puzzle'], ['shooter', 'rpg']),
+  t('Dungeon', ['rpg', 'action'], ['racing']),
+]
+export const START_TOPICS = ['fantasy', 'scifi', 'pirates', 'detective', 'ninja', 'farm']
+export const START_GENRES = ['action', 'adventure', 'puzzle']
+
+export interface Platform {
+  id: string
+  name: string
+  release: number // year (1-based)
+  retire: number | null
+  peak: number // users at plateau
+  growth: number // yearly user growth after launch
+  spend: number // purchase propensity (mobile users buy less)
+  license: number // per-game dev kit / license fee
+  mmo: boolean
+  aff: Partial<Record<string, number>> // genre affinity, default 0.7
+  color: string
+}
+
+export const PLATFORMS: Platform[] = [
+  { id: 'pc', name: 'PC', release: 1, retire: null, peak: 1.2e6, growth: 0.12, spend: 1, license: 0, mmo: true, color: '#5b8def',
+    aff: { strategy: 1, simulation: 1, rpg: 0.9, adventure: 0.9, shooter: 0.9, racing: 0.6 } },
+  { id: 'boxer', name: 'Boxer Home', release: 1, retire: 8, peak: 4e6, growth: 0, spend: 1, license: 5e3, mmo: false, color: '#e06c5b',
+    aff: { action: 1, racing: 0.9, puzzle: 0.8, rpg: 0.6, simulation: 0.5, strategy: 0.4 } },
+  { id: 'pocket', name: 'PocketPal', release: 4, retire: 12, peak: 8e6, growth: 0, spend: 0.9, license: 2e4, mmo: false, color: '#9bbc0f',
+    aff: { puzzle: 1, action: 0.9, rpg: 0.8, simulation: 0.6, strategy: 0.5, shooter: 0.4 } },
+  { id: 'nova', name: 'Nova Station', release: 6, retire: 15, peak: 15e6, growth: 0, spend: 1, license: 6e4, mmo: false, color: '#8e7cc3',
+    aff: { action: 1, racing: 1, shooter: 0.9, rpg: 0.9, adventure: 0.8, strategy: 0.5 } },
+  { id: 'pocket2', name: 'PocketPal Prism', release: 11, retire: 19, peak: 18e6, growth: 0, spend: 0.9, license: 5e4, mmo: false, color: '#c27ba0',
+    aff: { puzzle: 1, rpg: 0.9, action: 0.9, adventure: 0.8, shooter: 0.4 } },
+  { id: 'nova2', name: 'Nova Station II', release: 13, retire: 23, peak: 30e6, growth: 0, spend: 1, license: 1.5e5, mmo: false, color: '#674ea7',
+    aff: { action: 1, racing: 1, shooter: 1, rpg: 0.9, adventure: 0.8, strategy: 0.5 } },
+  { id: 'kestrel', name: 'Kestrel Cube', release: 14, retire: 22, peak: 12e6, growth: 0, spend: 1, license: 1e5, mmo: false, color: '#f1c232',
+    aff: { adventure: 1, action: 0.9, puzzle: 0.9, racing: 0.9, shooter: 0.6 } },
+  { id: 'orbit', name: 'Orbit Mobile', release: 17, retire: null, peak: 2e8, growth: 0.05, spend: 0.12, license: 1e4, mmo: true, color: '#45b39d',
+    aff: { puzzle: 1, simulation: 0.9, strategy: 0.8, rpg: 0.7, racing: 0.6, action: 0.5, adventure: 0.5, shooter: 0.4 } },
+  { id: 'nova3', name: 'Nova Station III', release: 21, retire: 31, peak: 40e6, growth: 0, spend: 1, license: 2.5e5, mmo: true, color: '#351c75',
+    aff: { action: 1, shooter: 1, racing: 1, rpg: 1, adventure: 0.8, strategy: 0.6 } },
+  { id: 'kestrel2', name: 'Kestrel Dash', release: 22, retire: 30, peak: 25e6, growth: 0, spend: 1, license: 1.5e5, mmo: false, color: '#e69138',
+    aff: { adventure: 1, action: 1, puzzle: 0.9, rpg: 0.9, racing: 0.9 } },
+  { id: 'cloud', name: 'Gridcloud', release: 26, retire: null, peak: 3e7, growth: 0.1, spend: 0.8, license: 2e5, mmo: true, color: '#76a5af',
+    aff: { action: 0.9, shooter: 0.9, rpg: 0.9, strategy: 0.8, adventure: 0.8 } },
+  { id: 'nova4', name: 'Nova Station IV', release: 30, retire: null, peak: 5e7, growth: 0.02, spend: 1, license: 3e5, mmo: true, color: '#20124d',
+    aff: { action: 1, shooter: 1, racing: 1, rpg: 1, adventure: 0.9, strategy: 0.6 } },
+]
+
+export type SizeId = 'small' | 'medium' | 'large' | 'aaa' | 'mmo'
+export interface Size {
+  id: SizeId
+  name: string
+  days: number // base dev time with the ideal team
+  idealTeam: number
+  minTeam: number
+  expect: number // design points expected for a 7/10 in year 1
+  reach: number // marketing reach / audience multiplier
+  price: number // year-1 launch price
+  budget: number // up-front production cost (assets, QA, etc.)
+}
+export const SIZES: Size[] = [
+  { id: 'small', name: 'Small', days: 56, idealTeam: 1, minTeam: 1, expect: 55, reach: 1, price: 10, budget: 0 },
+  { id: 'medium', name: 'Medium', days: 84, idealTeam: 3, minTeam: 2, expect: 300, reach: 2, price: 20, budget: 4e4 },
+  { id: 'large', name: 'Large', days: 112, idealTeam: 6, minTeam: 3, expect: 900, reach: 3, price: 35, budget: 6e5 },
+  { id: 'aaa', name: 'AAA', days: 168, idealTeam: 12, minTeam: 6, expect: 2800, reach: 4.5, price: 60, budget: 1.2e7 },
+  { id: 'mmo', name: 'MMO', days: 252, idealTeam: 10, minTeam: 5, expect: 3500, reach: 4, price: 40, budget: 2e7 },
+]
+
+export interface Office { name: string; cap: number; slots: number; projects: number; rent: number; cost: number; wall: string; floor: string }
+export const OFFICES: Office[] = [
+  { name: 'Garage', cap: 1, slots: 1, projects: 1, rent: 0, cost: 0, wall: '#8d6e63', floor: '#a1887f' },
+  { name: 'Small Office', cap: 4, slots: 2, projects: 2, rent: 1500, cost: 5e4, wall: '#90a4ae', floor: '#cfd8dc' },
+  { name: 'Studio', cap: 8, slots: 4, projects: 2, rent: 5000, cost: 3e5, wall: '#7e9cc6', floor: '#d7ccc8' },
+  { name: 'Campus', cap: 16, slots: 6, projects: 3, rent: 14000, cost: 1.5e6, wall: '#6aa889', floor: '#e0e0e0' },
+  { name: 'Tower', cap: 24, slots: 8, projects: 4, rent: 35000, cost: 6e6, wall: '#455a64', floor: '#eceff1' },
+]
+
+export interface Research {
+  id: string
+  name: string
+  desc: string
+  rp: number
+  cash: number
+  minYear?: number
+  requires?: string
+  unlock?: { genre?: string; topic?: string; size?: SizeId }
+}
+
+export const RESEARCH: Research[] = [
+  ...GENRES.filter(x => !START_GENRES.includes(x.id)).map((x, i): Research => ({
+    id: `genre:${x.id}`, name: `${x.name} genre`, desc: `Unlocks the ${x.name} genre.`,
+    rp: 20 + i * 10, cash: 0, unlock: { genre: x.id },
+  })),
+  ...TOPICS.filter(x => !START_TOPICS.includes(x.id)).map((x): Research => ({
+    id: `topic:${x.id}`, name: `${x.name} topic`, desc: `Unlocks the ${x.name} topic.`, rp: 10, cash: 0, unlock: { topic: x.id },
+  })),
+  { id: 'size:medium', name: 'Medium games', desc: 'Bigger scope, bigger reach. Needs 2+ developers.', rp: 30, cash: 5e3, unlock: { size: 'medium' } },
+  { id: 'size:large', name: 'Large games', desc: 'Needs 3+ developers.', rp: 120, cash: 4e4, requires: 'size:medium', unlock: { size: 'large' } },
+  { id: 'size:aaa', name: 'AAA production', desc: 'Blockbusters. Needs 6+ developers.', rp: 400, cash: 3e5, requires: 'size:large', minYear: 10, unlock: { size: 'aaa' } },
+  { id: 'netcode', name: 'Netcode', desc: 'Online play foundations. Required for MMOs.', rp: 150, cash: 5e4, minYear: 7 },
+  { id: 'size:mmo', name: 'MMO development', desc: 'Persistent online worlds with live operations. Needs 5+ developers.', rp: 600, cash: 5e5, requires: 'netcode', minYear: 9, unlock: { size: 'mmo' } },
+  { id: 'engine:2', name: 'Engine v2', desc: 'Better tech: raises review ceiling.', rp: 60, cash: 2e4, minYear: 3 },
+  { id: 'engine:3', name: 'Engine v3', desc: 'Better tech: raises review ceiling.', rp: 200, cash: 8e4, minYear: 8, requires: 'engine:2' },
+  { id: 'engine:4', name: 'Engine v4', desc: 'Better tech: raises review ceiling.', rp: 500, cash: 3e5, minYear: 13, requires: 'engine:3' },
+  { id: 'engine:5', name: 'Engine v5', desc: 'Better tech: raises review ceiling.', rp: 1000, cash: 8e5, minYear: 18, requires: 'engine:4' },
+  { id: 'engine:6', name: 'Engine v6', desc: 'Better tech: raises review ceiling.', rp: 1800, cash: 2e6, minYear: 23, requires: 'engine:5' },
+  { id: 'engine:7', name: 'Engine v7', desc: 'Better tech: raises review ceiling.', rp: 3000, cash: 5e6, minYear: 28, requires: 'engine:6' },
+  { id: 'analytics', name: 'Player analytics', desc: 'Shows live genre-fit and topic-combo ratings while planning.', rp: 80, cash: 1e4 },
+  { id: 'qa', name: 'QA department', desc: 'Developers create 30% fewer bugs.', rp: 100, cash: 3e4 },
+  { id: 'marketing:tv', name: 'TV advertising', desc: 'Unlocks TV ad campaigns.', rp: 60, cash: 1e4, minYear: 4 },
+  { id: 'marketing:expo', name: 'Expo presence', desc: 'Unlocks expo booths (huge hype).', rp: 200, cash: 5e4, minYear: 8 },
+  { id: 'digital', name: 'Digital storefront', desc: 'Games sell more in their long tail, and retired platforms keep a larger legacy audience.', rp: 250, cash: 1e5, minYear: 12 },
+  { id: 'servertech', name: 'Server tech', desc: 'MMO servers hold 50% more players and cost 25% less.', rp: 300, cash: 2e5, requires: 'netcode' },
+  { id: 'liveops', name: 'Live-ops tooling', desc: 'Live teams produce MMO content 50% faster.', rp: 250, cash: 1.5e5, requires: 'size:mmo' },
+  { id: 'esports', name: 'Esports leagues', desc: 'Run professional leagues for competitive games (Action, Shooter, Strategy, Racing).', rp: 250, cash: 1.5e5, minYear: 8 },
+  { id: 'hardware', name: 'Hardware lab', desc: 'Design and launch your own game console.', rp: 1500, cash: 2e6, minYear: 14, requires: 'engine:4' },
+  { id: 'anticheat', name: 'Anti-cheat & moderation', desc: 'MMO base churn reduced and satisfaction up.', rp: 200, cash: 1e5, requires: 'size:mmo' },
+]
+
+export const GENRE_BY_ID = Object.fromEntries(GENRES.map(x => [x.id, x]))
+export const TOPIC_BY_ID = Object.fromEntries(TOPICS.map(x => [x.id, x]))
+export const PLATFORM_BY_ID = Object.fromEntries(PLATFORMS.map(x => [x.id, x]))
+export const SIZE_BY_ID = Object.fromEntries(SIZES.map(x => [x.id, x])) as Record<SizeId, Size>
+export const RESEARCH_BY_ID = Object.fromEntries(RESEARCH.map(x => [x.id, x]))
+
+export const MARKETING = [
+  { id: 'mag', name: 'Magazine ads', cost: 5e3, hype: 8 },
+  { id: 'tv', name: 'TV campaign', cost: 6e4, hype: 25, requires: 'marketing:tv' },
+  { id: 'expo', name: 'Expo booth', cost: 2e5, hype: 45, requires: 'marketing:expo' },
+]
+
+export const FIRST = ['Alex', 'Sam', 'Jordan', 'Riley', 'Casey', 'Morgan', 'Taylor', 'Jamie', 'Avery', 'Quinn', 'Rowan', 'Kai', 'Noor', 'Ines', 'Mateo', 'Yuki', 'Priya', 'Lena', 'Omar', 'Zoe', 'Felix', 'Hana', 'Theo', 'Mila', 'Ravi', 'Ada', 'Leo', 'Sora', 'Iris', 'Bo']
+export const LAST = ['Park', 'Silva', 'Novak', 'Okafor', 'Lind', 'Moreau', 'Tanaka', 'Haddad', 'Kowalski', 'Reyes', 'Berg', 'Chen', 'Duarte', 'Ivanova', 'Nakamura', 'Patel', 'Fischer', 'Adeyemi', 'Costa', 'Holm']
+
+export const ADJ = ['Eternal', 'Lost', 'Neon', 'Crimson', 'Silent', 'Iron', 'Hidden', 'Wild', 'Final', 'Golden', 'Shattered', 'Tiny', 'Rogue', 'Hollow', 'Cosmic', 'Burning', 'Frozen', 'Savage', 'Ancient', 'Electric']
+export const NOUN = ['Legends', 'Frontier', 'Kingdom', 'Odyssey', 'Protocol', 'Echoes', 'Saga', 'Rush', 'Tales', 'Dominion', 'Horizon', 'Quest', 'Empire', 'Signal', 'Abyss', 'Crown', 'Drift', 'Vanguard', 'Arcana', 'Outpost']
+
+export interface Trait { id: string; name: string; desc: string }
+export const TRAITS: Trait[] = [
+  { id: 'perfectionist', name: 'Perfectionist', desc: 'Creates 35% fewer bugs but works 10% slower.' },
+  { id: 'speedy', name: 'Speedy', desc: '+20% output, but 25% more bugs.' },
+  { id: 'visionary', name: 'Visionary', desc: '+25% gameplay, story and world points.' },
+  { id: 'mentor', name: 'Mentor', desc: 'Teammates on the same task learn 50% faster.' },
+  { id: 'leader', name: 'Leader', desc: '+6% output for everyone else on the same task.' },
+  { id: 'workhorse', name: 'Workhorse', desc: 'Energy drains at half speed.' },
+  { id: 'diva', name: 'Diva', desc: '+20% output, but morale runs 12 points lower.' },
+  { id: 'loyal', name: 'Loyal', desc: 'Never quits and cannot be poached.' },
+  { id: 'netcoder', name: 'Netcoder', desc: '+40% live-ops and DLC content production.' },
+  { id: 'scholar', name: 'Scholar', desc: '+50% research output.' },
+  { id: 'nightowl', name: 'Night owl', desc: 'Crunch does not hurt their morale.' },
+]
+export const TRAIT_BY_ID = Object.fromEntries(TRAITS.map(x => [x.id, x]))
+
+export interface Perk { id: string; name: string; desc: string; cost: number }
+export const PERKS: Perk[] = [
+  { id: 'coffee', name: 'Coffee machine', desc: 'Energy drains 20% slower.', cost: 3e3 },
+  { id: 'arcade', name: 'Arcade cabinet', desc: '+6 morale for everyone.', cost: 1.2e4 },
+  { id: 'library', name: 'Reference library', desc: '+15% research; training 30% cheaper.', cost: 2.5e4 },
+  { id: 'kitchen', name: 'Chef kitchen', desc: '+6 morale; idle staff recover energy 3x faster.', cost: 6e4 },
+  { id: 'gym', name: 'Gym', desc: 'Energy drains 25% slower.', cost: 1e5 },
+  { id: 'lounge', name: 'Nap lounge', desc: 'Vacations twice as effective; +4 morale.', cost: 1.5e5 },
+  { id: 'qalab', name: 'QA lab', desc: 'Polishing fixes bugs 40% faster.', cost: 2e5 },
+  { id: 'mocap', name: 'Mocap studio', desc: '+15% graphics and world points.', cost: 4e5 },
+]
+export const PERK_BY_ID = Object.fromEntries(PERKS.map(x => [x.id, x]))
+
+export interface Publisher { id: string; name: string; minRep: number; minFans: number; advance: number; cut: number; hype: number; sizes: SizeId[] }
+export const PUBLISHERS: Publisher[] = [
+  { id: 'lantern', name: 'Lantern Publishing', minRep: 0, minFans: 0, advance: 0.7, cut: 0.35, hype: 10, sizes: ['small', 'medium'] },
+  { id: 'cobalt', name: 'Cobalt Interactive', minRep: 6, minFans: 3000, advance: 1.1, cut: 0.4, hype: 22, sizes: ['medium', 'large', 'aaa'] },
+  { id: 'titan', name: 'Titan Media', minRep: 7.2, minFans: 40000, advance: 1.7, cut: 0.5, hype: 38, sizes: ['large', 'aaa', 'mmo'] },
+]
+
+export const RIVALS = [
+  { name: 'Bitwise Games', color: '#e57373', skill: 5.8, founded: 1 },
+  { name: 'Moonpie Studios', color: '#ba68c8', skill: 5.2, founded: 1 },
+  { name: 'Kraken Works', color: '#4db6ac', skill: 6.2, founded: 1 },
+  { name: 'Halcyon Soft', color: '#7986cb', skill: 5.6, founded: 2 },
+  { name: 'Northstar Interactive', color: '#ffb74d', skill: 6.6, founded: 5 },
+  { name: 'Redline Entertainment', color: '#f06292', skill: 6.9, founded: 9 },
+  { name: 'Glimmer Games', color: '#aed581', skill: 6.5, founded: 13 },
+  { name: 'Ironclad Digital', color: '#90a4ae', skill: 7.3, founded: 18 },
+]
+
+export const REGIONS = [
+  { id: 'na', name: 'North America', share: 0.34, cost: 0 },
+  { id: 'eu', name: 'Europe', share: 0.3, cost: 1.5e5 },
+  { id: 'asia', name: 'Asia', share: 0.24, cost: 2.5e5 },
+  { id: 'sa', name: 'South America', share: 0.07, cost: 1e5 },
+  { id: 'oce', name: 'Oceania', share: 0.05, cost: 1e5 },
+]
+export const REGION_BY_ID = Object.fromEntries(REGIONS.map(x => [x.id, x]))
+
+export const CONSOLE_TIERS = {
+  budget: { name: 'Budget', power: 0.75, rnd: 1.5e7, unitCost: 175, price: 199, mmo: false },
+  standard: { name: 'Standard', power: 1, rnd: 4e7, unitCost: 320, price: 349, mmo: true },
+  premium: { name: 'Premium', power: 1.3, rnd: 9e7, unitCost: 480, price: 499, mmo: true },
+} as const
+
+export const CLIENTS = ['Titan Media', 'Cobalt Interactive', 'Lantern Publishing', 'Megabyte Toys', 'Orbit Telecom', 'Civic Simulations', 'Polar Pictures', 'Arcadia Arcades']
+export const CONTRACT_JOBS: { title: string; areas: Area[] }[] = [
+  { title: 'Port a racing game', areas: ['tech', 'graphics'] },
+  { title: 'Licensed movie tie-in', areas: ['story', 'graphics', 'gameplay'] },
+  { title: 'Educational game', areas: ['gameplay', 'story'] },
+  { title: 'Arcade cabinet conversion', areas: ['tech', 'gameplay'] },
+  { title: 'Toy line promo game', areas: ['graphics', 'audio'] },
+  { title: 'Engine optimization', areas: ['tech'] },
+  { title: 'Soundtrack & SFX package', areas: ['audio'] },
+  { title: 'Level design outsourcing', areas: ['world', 'gameplay'] },
+  { title: 'Cinematic trailer', areas: ['graphics', 'story', 'audio'] },
+  { title: 'Simulation software', areas: ['tech', 'world'] },
+]
+
+/** How well each genre works as a spectator sport. Others cannot host leagues. */
+export const ESPORTS_GENRES: Record<string, number> = { shooter: 1, strategy: 1, action: 0.8, racing: 0.7 }

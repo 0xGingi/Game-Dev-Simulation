@@ -1,0 +1,21 @@
+services:
+  web:
+    build:
+      context: .
+      target: web
+    ports:
+      - "8080:80"
+    depends_on:
+      - api
+    restart: unless-stopped
+
+  api:
+    build:
+      context: .
+      target: api
+    volumes:
+      - saves:/data
+    restart: unless-stopped
+
+volumes:
+  saves:

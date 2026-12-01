@@ -1,0 +1,254 @@
+import type { Area, SizeId, Skill } from './data'
+
+export type Assignment = `dev:${number}` | 'research' | 'contract' | 'idle' | `live:${number}` | `support:${number}`
+
+export interface Employee {
+  id: number
+  name: string
+  design: number
+  tech: number
+  art: number
+  salary: number // weekly
+  morale: number // 0-100
+  energy: number // 0-100
+  assignment: Assignment
+  away: null | { kind: 'vacation' | 'training' | 'conference'; days: number; skill?: Skill }
+  founder?: boolean
+  traits: string[]
+  look: { skin: string; hair: string; shirt: string }
+}
+
+export type Candidate = Omit<Employee, 'assignment' | 'away' | 'morale' | 'energy'>
+
+export type MmoModel = 'sub' | 'f2p' | 'b2p'
+
+export interface Mmo {
+  model: MmoModel
+  subPrice: number // monthly
+  shop: number // 0-1 cash shop aggressiveness
+  players: number
+  lapsed: number // former players who might come back
+  peak: number
+  regions: Record<string, number> // open regions -> server count
+  freshness: number // 0-100, how new the content feels
+  satisfaction: number // 0-100
+  content: number // progress towards next patch
+  patchNo: number
+  expansion: null | { progress: number; need: number }
+  expansions: number
+  eventCooldown: number
+  online: boolean
+  weeksLive: number
+  history: number[] // players per week
+  lastLoad: number
+}
+
+export interface Deal { name: string; cut: number; hype: number }
+
+export interface ContractJob {
+  client: string
+  req: Partial<Record<Area, number>> // points needed per area
+  deadline: number // week
+  pay: number
+  penalty: number
+}
+
+export interface ContractOffer {
+  id: number
+  client: string
+  title: string
+  req: Partial<Record<Area, number>>
+  weeks: number
+  pay: number
+  penalty: number
+  expires: number // week the offer disappears
+}
+
+export interface Console {
+  id: string
+  name: string
+  tier: 'budget' | 'standard' | 'premium'
+  price: number
+  unitCost: number
+  launchWeek: number
+  retired: boolean
+  retiredWeek?: number
+  users: number
+  hype: number
+  color: string
+  history: number[] // weekly units sold
+  revenue: number
+  cost: number
+  gen: number // hardware generation (1 = first console)
+  successorOf: string | null
+  backCompat: boolean // plays the predecessor's games
+  thirdParty: number // rival games released on it
+}
+
+export interface Project {
+  id: number
+  name: string
+  topic: string
+  genre: string
+  size: SizeId
+  platforms: string[]
+  alloc: Record<Area, number>
+  progress: number // 0..1
+  phase: 'dev' | 'polish'
+  points: Record<Area, number>
+  bugs: number
+  hype: number
+  crunch: boolean
+  engineTier: number
+  mmoModel: MmoModel
+  cost: number
+  startDay: number
+  kind: 'new' | 'sequel' | 'remaster' | 'contract'
+  ref: number | null // original game for sequels/remasters
+  crunchWeeks: number
+  contract: ContractJob | null
+  speed: number // dev-time multiplier (remasters are quicker)
+  publisher: Deal | null
+  overpromised: boolean
+}
+
+export interface GamePlatform { id: string; week: number; sold: number }
+
+export interface Game {
+  id: number
+  name: string
+  topic: string
+  genre: string
+  size: SizeId
+  platforms: GamePlatform[]
+  releaseWeek: number
+  reviews: number[]
+  score: number // critic average
+  userScore: number // moves with patches/updates
+  bugs: number
+  points: number
+  ratio: number // content vs. expectations at launch (sequels must beat it)
+  price: number
+  hype: number
+  units: number
+  revenue: number
+  cost: number
+  history: number[] // weekly revenue
+  discountWeeks: number
+  discountCooldown: number
+  patches: number
+  breakdown: string[]
+  franchise: number // id of the first game in the series
+  entry: number // 1 = original, 2 = first sequel...
+  kind: 'new' | 'sequel' | 'remaster'
+  pubCut: number
+  pubName: string | null
+  dlc: { count: number; progress: number; need: number; active: boolean }
+  bumpWeek: number // last time something reignited sales (DLC, award, streamer...)
+  bumpSize: number
+  modTools: boolean
+  remastered: boolean
+  awards: string[]
+  mmo?: Mmo
+  esports?: Esports
+}
+
+export interface Rival {
+  id: number
+  name: string
+  color: string
+  skill: number // mean review score
+  fans: number
+  games: number
+  cadence: number // average weeks between releases
+  next: null | { week: number; name: string; genre: string; topic: string; size: SizeId; platforms: string[] }
+  owned: boolean
+  founded: number // year
+}
+
+export interface Release {
+  name: string
+  studio: string
+  genre: string
+  topic: string
+  size: SizeId
+  score: number
+  week: number
+  mine: boolean
+  platforms: string[]
+}
+
+export interface Award { year: number; title: string; game: string; studio: string; mine: boolean }
+
+export interface PendingEvent {
+  key: string
+  title: string
+  text: string
+  options: { label: string; hint?: string; disabled?: boolean }[]
+  data: Record<string, number | string>
+}
+
+export interface Loan { id: number; weekly: number; weeksLeft: number; principal: number }
+
+export interface Esports {
+  prize: number // prize pool per season
+  viewers: number // weekly average viewers
+  season: number
+  week: number // week within the current season
+  history: number[] // viewers per week
+  revenue: number
+}
+
+export interface Point { x: number; y: number }
+/** Player-arranged office. Reset when moving to a new office. null = default spot. */
+export interface Layout { tier: number; desks: (Point | null)[]; perks: Record<string, Point> }
+
+export interface LogEntry { day: number; text: string; kind: 'info' | 'good' | 'bad' }
+
+export interface LedgerWeek {
+  week: number
+  income: number
+  expenses: number
+  in: Record<string, number>
+  out: Record<string, number>
+}
+
+export interface State {
+  version: number
+  company: string
+  day: number
+  cash: number
+  fans: number
+  rp: number
+  officeTier: number
+  employees: Employee[]
+  candidates: Candidate[]
+  projects: Project[]
+  contractOffers: ContractOffer[]
+  consoles: Console[]
+  milestones: string[]
+  stats: { contracts: number; contractsFailed: number }
+  history: { week: number; cash: number; fans: number; players: number }[]
+  games: Game[]
+  research: string[]
+  ledger: LedgerWeek[]
+  weekIn: Record<string, number>
+  weekOut: Record<string, number>
+  trend: { genre: string; topic: string; until: number }
+  log: LogEntry[]
+  nextId: number
+  weeksInRed: number
+  gameOver: boolean
+  lastReview: number | null // game id to show in the review modal
+  pause: boolean // engine asks the UI clock to pause (key moments)
+  rivals: Rival[]
+  releases: Release[]
+  awards: Award[]
+  event: PendingEvent | null
+  eventCooldown: number
+  loans: Loan[]
+  perks: string[]
+  engineLicensing: boolean
+  layout: Layout
+  tutorial: number // current tutorial step, -1 when finished or skipped
+}
