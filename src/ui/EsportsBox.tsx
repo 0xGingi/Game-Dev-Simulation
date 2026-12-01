@@ -5,6 +5,7 @@ import { act } from '../store'
 import { Bar, Spark, Stat } from './bits'
 import { money, num } from './format'
 import { Icon } from './icons'
+import { ask } from './ask'
 
 /** League controls for a competitive game. Renders nothing for genres that can't host esports. */
 export function EsportsBox({ s, g }: { s: State; g: Game }) {
@@ -27,7 +28,7 @@ export function EsportsBox({ s, g }: { s: State; g: Game }) {
     <div className="support">
       <div className="row between">
         <b><Icon name="trophy" /> {g.name} Pro League · season {e.season}</b>
-        <button className="danger ghost" onClick={() => confirm('Shut down the league?') && act(st => E.endLeague(st, g.id))}>End league</button>
+        <button className="danger ghost" onClick={() => ask('Shut down the league?', () => act(st => E.endLeague(st, g.id)))}>End league</button>
       </div>
       <Spark data={e.history.slice(-104)} color="#f1c232" height={28} />
       <div className="stats">

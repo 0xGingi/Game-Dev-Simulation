@@ -6,6 +6,7 @@ import { act } from '../store'
 import { Bar } from './bits'
 import { money } from './format'
 import { Icon } from './icons'
+import { ask } from './ask'
 import { Select } from './Select'
 
 const SKILLS: Skill[] = ['design', 'tech', 'art']
@@ -68,7 +69,7 @@ function EmployeeRow({ s, e, selected }: { s: State; e: Employee; selected: bool
         <button disabled={!!e.away || s.cash < E.trainCost(s, e, skill)} onClick={() => act(st => E.train(st, e.id, skill))}><Icon name="book" /> Train <small>{money(E.trainCost(s, e, skill))}</small></button>
         {!e.founder && <>
           <button onClick={() => act(st => E.setSalary(st, e.id, e.salary * 1.1))}>Raise +10%</button>
-          <button className="danger ghost" onClick={() => confirm(`Fire ${e.name}? Severance is 4 weeks of salary.`) && act(st => E.fire(st, e.id))}>Fire</button>
+          <button className="danger ghost" onClick={() => ask(`Fire ${e.name}? Severance is 4 weeks of salary.`, () => act(st => E.fire(st, e.id)))}>Fire</button>
         </>}
       </div>
     </div>

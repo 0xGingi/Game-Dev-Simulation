@@ -5,6 +5,7 @@ import { act } from '../store'
 import { Bar, Score } from './bits'
 import { money, num } from './format'
 import { Icon } from './icons'
+import { ask } from './ask'
 
 export function MarketPanel({ s }: { s: State }) {
   const w = E.week(s)
@@ -77,7 +78,7 @@ export function MarketPanel({ s }: { s: State }) {
               <p className="muted">{r.games} games · {num(r.fans)} fans · quality ~{r.skill.toFixed(1)}</p>
               {r.owned
                 ? <span className="tag">Subsidiary · {money(E.subsidiaryIncome(s, r))}/wk</span>
-                : <button disabled={s.cash < value} onClick={() => confirm(`Acquire ${r.name} for ${money(value)}?`) && act(st => E.acquire(st, r.id))}>Acquire · {money(value)}</button>}
+                : <button disabled={s.cash < value} onClick={() => ask(`Acquire ${r.name} for ${money(value)}?`, () => act(st => E.acquire(st, r.id)))}>Acquire · {money(value)}</button>}
             </div>
           )
         })}

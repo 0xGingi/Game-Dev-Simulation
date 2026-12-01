@@ -8,6 +8,7 @@ import { act, deleteSlot, exportSave, importSave, listSlots, loadSlot, restart, 
 import { Bar, Spark, Stat } from './bits'
 import { money } from './format'
 import { Icon } from './icons'
+import { ask, askText } from './ask'
 
 const GROUPS: [string, (id: string) => boolean][] = [
   ['Production', id => id.startsWith('size:') || id === 'qa' || id === 'analytics'],
@@ -95,9 +96,9 @@ function SaveTools({ s }: { s: State }) {
           <b>Slot {n + 1}</b>
           {m ? <p className="muted">{m.company} · {m.date}<br />{money(m.cash)} · {m.games} games · saved {ago(m.savedAt)}</p> : <p className="muted">Empty</p>}
           <div className="row wrap">
-            <button onClick={() => { if (m && !confirm(`Overwrite slot ${n + 1}?`)) return; setMsg(saveSlot(n) ?? `Saved to slot ${n + 1}.`); refresh(x => x + 1) }}>Save here</button>
-            {m && <button onClick={() => confirm(`Load slot ${n + 1}? Your current game will be replaced — save it to a slot first to keep it.`) && setMsg(loadSlot(n) ?? 'Loaded!')}>Load</button>}
-            {m && <button className="danger ghost" onClick={() => { if (confirm(`Delete slot ${n + 1}?`)) { deleteSlot(n); refresh(x => x + 1) } }}>Delete</button>}
+            <button onClick={() => { const go = () => { setMsg(saveSlot(n) ?? `Saved to slot ${n + 1}.`); refresh(x => x + 1) }; if (m) ask(`Overwrite slot ${n + 1}?`, go); else go() }}>Save here</button>
+            {m && <button onClick={() => ask(`Load slot ${n + 1}? Your current game will be replaced — save it to a slot first to keep it.`, () => setMsg(loadSlot(n) ?? 'Loaded!'))}>Load</button>}
+            {m && <button className="danger ghost" onClick={() => ask(`Delete slot ${n + 1}?`, () => { deleteSlot(n); refresh(x => x + 1) })}>Delete</button>}
           </div>
         </div>
       ))}
@@ -107,7 +108,7 @@ function SaveTools({ s }: { s: State }) {
       <button onClick={download}><Icon name="download" size={14} /> Export save</button>
       <button onClick={() => file.current?.click()}><Icon name="upload" size={14} /> Import save</button>
       <input ref={file} type="file" accept="application/json,.json" hidden onChange={e => upload(e.target.files?.[0])} />
-      <button className="danger ghost" onClick={() => { const n = confirm('Start over? Your current save will be lost.') && prompt('Company name', s.company); if (n) restart(n) }}>New game</button>
+      <button className="danger ghost" onClick={() => ask('Start over? Your current save will be lost.', () => askText('Name your new company', s.company, 'Start').then(n => n && restart(n)), { confirmLabel: 'Start over' })}>New game</button>
       {msg && <span className="muted">{msg}</span>}
       <small className="muted">The current game autosaves every week in this browser.</small>
     </div>
@@ -225,7 +226,7 @@ export function CompanyPanel({ s }: { s: State }) {
               <b>{p.name}</b>
               <p className="muted">{p.desc}</p>
               {owned
-                ? <button className="ghost" onClick={() => confirm(`Remove the ${p.name.toLowerCase()}? No refund.`) && act(st => E.sellPerk(st, p.id))}>Installed · remove</button>
+                ? <button className="ghost" onClick={() => ask(`Remove the ${p.name.toLowerCase()}? No refund.`, () => act(st => E.sellPerk(st, p.id)))}>Installed · remove</button>
                 : <button disabled={s.perks.length >= slots || s.cash < p.cost} onClick={() => act(st => E.buyPerk(st, p.id))}>Buy · {money(p.cost)}</button>}
             </div>
           )

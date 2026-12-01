@@ -6,6 +6,7 @@ import { act } from '../store'
 import { Bar } from './bits'
 import { money, num, pct } from './format'
 import { Icon } from './icons'
+import { ask } from './ask'
 import { Select } from './Select'
 
 export interface Preset { kind: 'sequel' | 'remaster'; ref: number }
@@ -262,7 +263,7 @@ function EngineRow({ s, p }: { s: State; p: Project }) {
         <b className={dated ? 'warn' : ''}>{p.engine.name} <small className="muted">· {q.toFixed(1)} for {GENRE_BY_ID[p.genre].name}, era expects {era}{dated ? ' — reviews will call it dated' : ''}</small></b>
       </div>
       {up && (
-        <button className="small" disabled={s.cash < up.cost} onClick={() => confirm(`Move "${p.name}" to ${up.target.name}? It costs ${money(up.cost)}, sets development back ${Math.round(up.setback * 100)}% and introduces some bugs.`) && act(st => E.upgradeProjectEngine(st, p.id))}>
+        <button className="small" disabled={s.cash < up.cost} onClick={() => ask(`Move "${p.name}" to ${up.target.name}? It costs ${money(up.cost)}, sets development back ${Math.round(up.setback * 100)}% and introduces some bugs.`, () => act(st => E.upgradeProjectEngine(st, p.id)))}>
           <Icon name="sparkle" size={14} /> Move to {up.target.name} <small>+{up.gain.toFixed(1)} · {money(up.cost)} · −{Math.round(up.setback * 100)}% progress</small>
         </button>
       )}
@@ -285,7 +286,7 @@ function ProjectDetail({ s, p }: { s: State; p: Project }) {
       <TeamRow s={s} p={p} />
       {!team.length && <p className="error">Nobody is working on this — the engine is stalled.</p>}
       <div className="row end">
-        <button className="danger ghost" onClick={() => confirm('Scrap this engine? The money spent is lost.') && act(st => E.cancelProject(st, p.id))}>Scrap engine</button>
+        <button className="danger ghost" onClick={() => ask('Scrap this engine? The money spent is lost.', () => act(st => E.cancelProject(st, p.id)))}>Scrap engine</button>
       </div>
     </div>
   )
@@ -295,7 +296,7 @@ function ProjectDetail({ s, p }: { s: State; p: Project }) {
       <h3>Team</h3>
       <TeamRow s={s} p={p} />
       <div className="row end">
-        <button className="danger ghost" onClick={() => confirm('Abandon this contract? The client will charge the penalty.') && act(st => E.cancelProject(st, p.id))}>Abandon contract</button>
+        <button className="danger ghost" onClick={() => ask('Abandon this contract? The client will charge the penalty.', () => act(st => E.cancelProject(st, p.id)))}>Abandon contract</button>
       </div>
     </div>
   )
@@ -344,7 +345,7 @@ function ProjectDetail({ s, p }: { s: State; p: Project }) {
       <h3>Focus <small className="muted">(adjustable mid-development)</small></h3>
       <FocusSliders alloc={Object.fromEntries(AREAS.map(a => [a, p.alloc[a] * 100])) as Record<Area, number>} onChange={a => act(st => E.setAlloc(st, p.id, a))} />
       <div className="row end">
-        <button className="danger ghost" onClick={() => confirm('Cancel this project? Spent budget is lost.') && act(st => E.cancelProject(st, p.id))}>Cancel project</button>
+        <button className="danger ghost" onClick={() => ask('Cancel this project? Spent budget is lost.', () => act(st => E.cancelProject(st, p.id)))}>Cancel project</button>
         <button className="primary" disabled={p.phase !== 'polish'} onClick={() => act(st => E.releaseProject(st, p.id))}><Icon name="rocket" /> Release game</button>
       </div>
     </div>

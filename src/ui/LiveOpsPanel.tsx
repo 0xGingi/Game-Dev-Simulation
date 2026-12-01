@@ -7,6 +7,7 @@ import { Bar, Spark, Stat } from './bits'
 import { EsportsBox } from './EsportsBox'
 import { money, num, pct } from './format'
 import { Icon } from './icons'
+import { ask } from './ask'
 import { Select } from './Select'
 
 const MODEL = { sub: 'Subscription', f2p: 'Free-to-play', b2p: 'Buy-to-play' }
@@ -103,7 +104,7 @@ function Development({ s, g }: { s: State; g: Game }) {
         <div className="card">
           <div className="row between">
             <b>{E.workLabel(s, m.work)}</b>
-            <button className="ghost danger" onClick={() => confirm('Shelve this work? Progress and money spent are lost.') && act(st => E.cancelWork(st, g.id))}>Shelve</button>
+            <button className="ghost danger" onClick={() => ask('Shelve this work? Progress and money spent are lost.', () => act(st => E.cancelWork(st, g.id)))}>Shelve</button>
           </div>
           <Bar value={m.work.progress} max={m.work.need} color="var(--hype)" label={`${Math.round(m.work.progress)}/${m.work.need}`} />
           <p className="muted small-print">{Number.isFinite(eta) ? `About ${eta} week${eta === 1 ? '' : 's'} left at this pace.` : 'Stalled — assign a live team.'}</p>
@@ -230,8 +231,8 @@ function Business({ s, g }: { s: State; g: Game }) {
       </label>
       <EsportsBox s={s} g={g} />
       <div className="row wrap actions">
-        {m.model !== 'f2p' && <button onClick={() => confirm('Convert to free-to-play? This cannot be undone.') && act(st => E.goFreeToPlay(st, g.id))}><Icon name="gift" /> Go free-to-play</button>}
-        <button className="danger ghost" onClick={() => confirm(`Shut down "${g.name}" forever?`) && act(st => E.sunset(st, g.id))}>Sunset servers</button>
+        {m.model !== 'f2p' && <button onClick={() => ask('Convert to free-to-play? This cannot be undone.', () => act(st => E.goFreeToPlay(st, g.id)))}><Icon name="gift" /> Go free-to-play</button>}
+        <button className="danger ghost" onClick={() => ask(`Shut down "${g.name}" forever?`, () => act(st => E.sunset(st, g.id)))}>Sunset servers</button>
       </div>
     </>
   )

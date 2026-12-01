@@ -4,6 +4,7 @@ import type { State } from '../sim/types'
 import { importSave } from '../store'
 import { money } from './format'
 import { Icon } from './icons'
+import { ask } from './ask'
 
 const SLOT_NAME: Record<C.CloudSlot, string> = { auto: 'Auto-sync', 0: 'Cloud 1', 1: 'Cloud 2', 2: 'Cloud 3' }
 const ago = (t: number) => { const m = Math.round((Date.now() - t) / 60000); return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} d ago` }
@@ -82,9 +83,9 @@ export function CloudPanel({ s }: { s: State }) {
               {save ? <p className="muted">{save.meta.company} · {save.meta.date}<br />{money(save.meta.cash)} · {save.meta.games} games · {ago(save.updated)}</p>
                 : <p className="muted">{saves ? 'Empty' : '…'}</p>}
               <div className="row wrap">
-                <button onClick={() => (!save || confirm(`Overwrite ${SLOT_NAME[slot]} in the cloud?`)) && run('Uploading', () => C.uploadCloud(slot, s))}>Upload</button>
-                {save && <button onClick={() => confirm(`Load ${SLOT_NAME[slot]}? Your current game will be replaced.`) && run('Loading', async () => { const err = importSave(await C.downloadCloud(slot)); if (err) throw new Error(err) })}>Load</button>}
-                {save && slot !== 'auto' && <button className="danger ghost" onClick={() => confirm(`Delete ${SLOT_NAME[slot]} from the cloud?`) && run('Deleting', () => C.deleteCloud(slot))}>Delete</button>}
+                <button onClick={() => { const up = () => run('Uploading', () => C.uploadCloud(slot, s)); if (save) ask(`Overwrite ${SLOT_NAME[slot]} in the cloud?`, up); else up() }}>Upload</button>
+                {save && <button onClick={() => ask(`Load ${SLOT_NAME[slot]}? Your current game will be replaced.`, () => run('Loading', async () => { const err = importSave(await C.downloadCloud(slot)); if (err) throw new Error(err) }))}>Load</button>}
+                {save && slot !== 'auto' && <button className="danger ghost" onClick={() => ask(`Delete ${SLOT_NAME[slot]} from the cloud?`, () => run('Deleting', () => C.deleteCloud(slot)))}>Delete</button>}
               </div>
             </div>
           )
@@ -92,7 +93,7 @@ export function CloudPanel({ s }: { s: State }) {
       </div>
       <div className="row wrap">
         {msg && <span className="muted">{msg}</span>}
-        <button className="danger ghost" onClick={() => confirm('Unlink this device? Copy your sync key first — without it you cannot reach these cloud saves again.') && (C.unlink(), setKey(null))}>Unlink this device</button>
+        <button className="danger ghost" onClick={() => ask('Unlink this device? Copy your sync key first — without it you cannot reach these cloud saves again.', () => (C.unlink(), setKey(null)))}>Unlink this device</button>
       </div>
     </div>
   )

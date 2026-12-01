@@ -17,6 +17,7 @@ import { ProjectPanel, type Preset } from './ProjectPanel'
 import { StaffPanel } from './StaffPanel'
 import { Confetti } from './Confetti'
 import { CloudLoader } from './CloudPanel'
+import { DialogHost } from './Dialog'
 import { isMuted, setMuted, sfx } from './sound'
 import { Coach } from './Tutorial'
 import { tutorialTab } from './tutorialSteps'
@@ -278,6 +279,7 @@ export function App() {
       )}
 
       {fresh && <Welcome />}
+      <DialogHost />
     </div>
   )
 }
