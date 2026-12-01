@@ -2,7 +2,8 @@ import { GENRE_BY_ID } from '../sim/data'
 import * as E from '../sim/engine'
 import type { State } from '../sim/types'
 import { act } from '../store'
-import { Bar, Score, money, num } from './bits'
+import { Bar, Score } from './bits'
+import { money, num } from './format'
 import { Icon } from './icons'
 
 export function MarketPanel({ s }: { s: State }) {

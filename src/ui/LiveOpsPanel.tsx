@@ -3,7 +3,8 @@ import { EsportsBox } from './EsportsBox'
 import * as E from '../sim/engine'
 import type { Game, State } from '../sim/types'
 import { act } from '../store'
-import { Bar, Spark, Stat, money, num, pct } from './bits'
+import { Bar, Spark, Stat } from './bits'
+import { money, num, pct } from './format'
 import { Icon } from './icons'
 
 const MODEL = { sub: 'Subscription', f2p: 'Free-to-play', b2p: 'Buy-to-play' }

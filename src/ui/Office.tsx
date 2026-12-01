@@ -6,7 +6,8 @@ import { projectOf } from '../sim/staff'
 import type { Employee, Point, State } from '../sim/types'
 import { act } from '../store'
 import { Icon, type IconName } from './icons'
-import { PAL, Sprite, shade } from './pixel'
+import { PAL, shade } from './palette'
+import { Sprite } from './pixel'
 
 const K = PAL.k
 /** A solid pixel rectangle. */
@@ -76,7 +77,7 @@ function PerkArt({ id }: { id: string }): ReactNode {
 }
 
 // ---------- people ----------
-export function activityIcon(s: State, e: Employee): IconName {
+function activityIcon(s: State, e: Employee): IconName {
   if (e.away) return ({ vacation: 'beach', training: 'book', conference: 'mic' } as const)[e.away.kind]
   if (e.assignment.startsWith('dev:')) {
     const p = projectOf(s, e)

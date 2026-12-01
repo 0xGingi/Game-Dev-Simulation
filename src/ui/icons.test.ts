@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test'
-import { ICON_SPRITES } from './icons'
-import { PAL } from './pixel'
+import { ICON_SPRITES } from './iconSprites'
+import { PAL } from './palette'
 
 test('every pixel icon is a 12x12 grid on the shared palette', () => {
   for (const [name, rows] of Object.entries(ICON_SPRITES)) {

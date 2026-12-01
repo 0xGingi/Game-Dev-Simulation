@@ -2,7 +2,8 @@ import { useState } from 'react'
 import { PLATFORMS, SIZE_BY_ID } from '../sim/data'
 import * as E from '../sim/engine'
 import type { Game, State } from '../sim/types'
-import { Score, money } from './bits'
+import { Score } from './bits'
+import { money } from './format'
 
 const YEAR_W = 72
 const PAD = { l: 34, r: 16 }

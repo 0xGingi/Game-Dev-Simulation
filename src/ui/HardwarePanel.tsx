@@ -3,7 +3,8 @@ import { CONSOLE_TIERS } from '../sim/data'
 import * as E from '../sim/engine'
 import type { Console, State } from '../sim/types'
 import { act } from '../store'
-import { Spark, Stat, money, num } from './bits'
+import { Spark, Stat } from './bits'
+import { money, num } from './format'
 import { Icon } from './icons'
 
 const TIERS = Object.keys(CONSOLE_TIERS) as E.Tier[]

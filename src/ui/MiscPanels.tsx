@@ -5,7 +5,8 @@ import { CloudPanel } from './CloudPanel'
 import * as E from '../sim/engine'
 import type { State } from '../sim/types'
 import { act, deleteSlot, exportSave, importSave, listSlots, loadSlot, restart, save, saveSlot } from '../store'
-import { Bar, Spark, Stat, money } from './bits'
+import { Bar, Spark, Stat } from './bits'
+import { money } from './format'
 import { Icon } from './icons'
 
 const GROUPS: [string, (id: string) => boolean][] = [

@@ -3,7 +3,8 @@ import { TRAIT_BY_ID, type Skill } from '../sim/data'
 import * as E from '../sim/engine'
 import type { Assignment, Employee, State } from '../sim/types'
 import { act } from '../store'
-import { Bar, money } from './bits'
+import { Bar } from './bits'
+import { money } from './format'
 import { Icon } from './icons'
 
 const SKILLS: Skill[] = ['design', 'tech', 'art']

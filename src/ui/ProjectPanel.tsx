@@ -3,7 +3,8 @@ import { AREAS, GENRE_BY_ID, MARKETING, SIZE_BY_ID, TOPIC_BY_ID, type Area, type
 import * as E from '../sim/engine'
 import type { ContractOffer, Employee, MmoModel, Project, State } from '../sim/types'
 import { act } from '../store'
-import { Bar, money, num, pct } from './bits'
+import { Bar } from './bits'
+import { money, num, pct } from './format'
 import { Icon } from './icons'
 
 export interface Preset { kind: 'sequel' | 'remaster'; ref: number }

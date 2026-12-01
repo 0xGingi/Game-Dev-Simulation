@@ -2,7 +2,8 @@ import { ESPORTS_GENRES } from '../sim/data'
 import * as E from '../sim/engine'
 import type { Game, State } from '../sim/types'
 import { act } from '../store'
-import { Bar, Spark, Stat, money, num } from './bits'
+import { Bar, Spark, Stat } from './bits'
+import { money, num } from './format'
 import { Icon } from './icons'
 
 /** League controls for a competitive game. Renders nothing for genres that can't host esports. */

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import * as C from '../cloud'
 import type { State } from '../sim/types'
 import { importSave } from '../store'
-import { money } from './bits'
+import { money } from './format'
 import { Icon } from './icons'
 
 const SLOT_NAME: Record<C.CloudSlot, string> = { auto: 'Auto-sync', 0: 'Cloud 1', 1: 'Cloud 2', 2: 'Cloud 3' }
