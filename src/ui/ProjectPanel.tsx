@@ -11,6 +11,8 @@ import { Select } from './Select'
 export interface Preset { kind: 'sequel' | 'remaster'; ref: number }
 
 const AREA_LABEL: Record<Area, string> = { gameplay: 'Gameplay', story: 'Story', world: 'World', graphics: 'Graphics', audio: 'Audio', tech: 'Tech / AI' }
+const comboWord = (topic: string, genre: string) => (E.comboFit(topic, genre) === 1 ? 'Great' : E.comboFit(topic, genre) > 0.5 ? 'Okay' : 'Poor')
+const hintOf = (parts: (string | false)[]) => parts.filter(Boolean).join(' · ') || undefined
 const even = () => Object.fromEntries(AREAS.map(a => [a, 50])) as Record<Area, number>
 
 function FocusSliders({ alloc, onChange }: { alloc: Record<Area, number>; onChange: (a: Record<Area, number>) => void }) {
@@ -103,6 +105,7 @@ function Planner({ s, preset, clearPreset, onDone }: { s: State; preset: Preset 
   const blocker = E.canStart(s, spec)
   const total = AREAS.reduce((sum, a) => sum + alloc[a], 0) || 1
   const norm = Object.fromEntries(AREAS.map(a => [a, alloc[a] / total])) as Record<Area, number>
+  const analytics = E.has(s, 'analytics')
   const togglePlat = (id: string) => setPlatforms(p => (p.includes(id) ? p.filter(x => x !== id) : [...p, id]))
   const start = () => {
     const e = act(st => E.startProject(st, spec))
@@ -133,11 +136,11 @@ function Planner({ s, preset, clearPreset, onDone }: { s: State; preset: Preset 
       <div className="row">
         <label className="grow">Topic
           <Select value={topic} onChange={setTopic} disabled={locked}
-            options={(locked ? [topic] : topics).map(t => ({ value: t, label: TOPIC_BY_ID[t].name, hint: s.trend.topic === t ? 'Trending now' : undefined }))} />
+            options={(locked ? [topic] : topics).map(t => ({ value: t, label: TOPIC_BY_ID[t].name, hint: hintOf([analytics && `${comboWord(t, genre)} match with ${GENRE_BY_ID[genre].name}`, s.trend.topic === t && 'Trending now']) }))} />
         </label>
         <label className="grow">Genre
           <Select value={genre} onChange={setGenre} disabled={locked}
-            options={(locked ? [genre] : genres).map(g => ({ value: g, label: GENRE_BY_ID[g].name, hint: s.trend.genre === g ? 'Trending now' : undefined }))} />
+            options={(locked ? [genre] : genres).map(g => ({ value: g, label: GENRE_BY_ID[g].name, hint: hintOf([analytics && `focus fit ${pct(E.genreFit(norm, g))} · ${comboWord(topic, g).toLowerCase()} match with ${TOPIC_BY_ID[topic].name}`, s.trend.genre === g && 'Trending now']) }))} />
         </label>
         <label className="grow">Size
           <Select<SizeId> value={spec.size} onChange={setSize} disabled={preset?.kind === 'remaster'}
@@ -187,8 +190,8 @@ function Planner({ s, preset, clearPreset, onDone }: { s: State; preset: Preset 
         <legend>Development focus</legend>
         <FocusSliders alloc={alloc} onChange={setAlloc} />
         {E.has(s, 'analytics') ? (
-          <p className="hint"><Icon name="chart" /> Genre fit <b>{pct(E.genreFit(norm, genre))}</b> · Topic combo <b>{E.comboFit(topic, genre) === 1 ? 'great' : E.comboFit(topic, genre) > 0.5 ? 'okay' : 'odd'}</b></p>
-        ) : <p className="hint muted">Research Player Analytics to see how well your focus fits the genre.</p>}
+          <p className="hint"><Icon name="chart" /> Focus fit for {GENRE_BY_ID[genre].name}: <b>{pct(E.genreFit(norm, genre))}</b> <small className="muted">(how well your sliders match what {GENRE_BY_ID[genre].name} players want)</small> · {TOPIC_BY_ID[topic].name} + {GENRE_BY_ID[genre].name}: <b>{comboWord(topic, genre).toLowerCase()} match</b></p>
+        ) : <p className="hint muted">Research Player Analytics to see how well your focus and topic suit the genre.</p>}
       </fieldset>
       <div className="row end">
         <span className="muted">Budget & licenses: <b>{money(cost)}</b>{deal && <> · advance <b>+{money(deal.advanceCash)}</b></>}</span>
