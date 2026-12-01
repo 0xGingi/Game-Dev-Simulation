@@ -249,7 +249,7 @@ export function releaseProject(s: State, pid: number) {
     kind: p.kind === 'contract' ? 'new' : p.kind, pubCut: p.publisher?.cut ?? 0, pubName: p.publisher?.name ?? null,
     dlc: { count: 0, progress: 0, need: 0, active: false }, bumpWeek: -999, bumpSize: 0, modTools: false, remastered: false, awards: [],
   }
-  if (p.size === 'mmo') game.mmo = launchMmo(s, game, p.mmoModel)
+  if (p.size === 'mmo') game.mmo = launchMmo(s, game, p.mmoModel, p.engineTier)
   if (ref && p.kind === 'remaster') { ref.remastered = true; ref.bumpWeek = w; ref.bumpSize = 0.4 }
   s.games.push(game)
   pushRelease(s, { name: game.name, studio: s.company, genre: game.genre, topic: game.topic, size: game.size, score: critic, week: w, mine: true, platforms: p.platforms })

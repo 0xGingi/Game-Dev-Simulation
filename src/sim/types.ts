@@ -34,9 +34,13 @@ export interface Mmo {
   satisfaction: number // 0-100
   content: number // progress towards next patch
   patchNo: number
-  expansion: null | { progress: number; need: number }
+  /** The one big thing the live team is building (expansion, engine upgrade or feature). */
+  work: null | { kind: 'expansion' | 'engine' | 'feature'; id?: string; target?: number; progress: number; need: number }
+  focus: number // share of the live team's output going to `work` (rest goes to patches)
   expansions: number
-  eventCooldown: number
+  engine: number // engine version the world runs on
+  features: string[]
+  cooldowns: Record<string, number> // weeks until each live event can run again
   online: boolean
   weeksLive: number
   history: number[] // players per week

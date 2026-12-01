@@ -320,3 +320,49 @@ const EXTRA_AFF: Record<string, Partial<Record<string, number>>> = {
   nova4: { fighting: 1, sports: 1, stealth: 1, survival: 1, sandbox: 0.9, platformer: 0.8 },
 }
 for (const p of PLATFORMS) p.aff = { ...EXTRA_AFF[p.id], ...p.aff }
+
+// ---------- MMO live-ops content ----------
+/** Additive modifiers a feature applies to its MMO (fractions unless noted). */
+export interface MmoEffects {
+  sat?: number // satisfaction points
+  churn?: number // e.g. -0.15 = 15% less churn
+  joins?: number // new-player inflow
+  potential?: number // size of the reachable audience
+  shop?: number // cash-shop revenue
+  revenue?: number // all MMO revenue
+  decay?: number // how fast content goes stale (negative = slower)
+  wom?: number // word of mouth
+  pain?: number // monetization pain added (0-1 scale)
+  returning?: number // lapsed players coming back
+  viewers?: number // esports viewers
+}
+export interface MmoFeature { id: string; name: string; desc: string; cost: number; need: number; requires?: string; minYear?: number; notFor?: 'f2p'; fx: MmoEffects }
+export const MMO_FEATURES: MmoFeature[] = [
+  { id: 'guilds', name: 'Guilds', desc: 'Players band together — and stick around.', cost: 5e4, need: 40, fx: { churn: -0.12 } },
+  { id: 'freetrial', name: 'Free trial', desc: 'Let people try before they pay.', cost: 3e4, need: 20, notFor: 'f2p', fx: { joins: 0.2 } },
+  { id: 'auction', name: 'Auction house', desc: 'A player economy keeps people trading, and spending.', cost: 8e4, need: 50, fx: { shop: 0.1, sat: 3 } },
+  { id: 'crafting', name: 'Crafting & professions', desc: 'Long-term goals make content stay fresh longer.', cost: 9e4, need: 70, fx: { decay: -0.15, sat: 3 } },
+  { id: 'mounts', name: 'Mounts & pets', desc: 'Collectible cosmetics for the cash shop.', cost: 6e4, need: 50, fx: { shop: 0.15 } },
+  { id: 'pvp', name: 'PvP arenas', desc: 'Competitive play spreads by word of mouth. Unlocks PvP tournaments.', cost: 1.2e5, need: 70, fx: { sat: 4, wom: 0.2 } },
+  { id: 'addons', name: 'UI add-on support', desc: 'Modders build the tools you never had time for.', cost: 5e4, need: 40, fx: { sat: 4, wom: 0.1 } },
+  { id: 'dungeonfinder', name: 'Dungeon finder', desc: 'Matchmaking makes group content easy to join.', cost: 1e5, need: 60, requires: 'guilds', fx: { joins: 0.1, sat: 3 } },
+  { id: 'raids', name: 'Raids', desc: 'Endgame challenges keep veterans busy. Unlocks world boss events.', cost: 1.5e5, need: 100, requires: 'guilds', fx: { decay: -0.2 } },
+  { id: 'levelboost', name: 'Level boosts', desc: 'New and returning players can skip ahead — for a price.', cost: 4e4, need: 30, fx: { shop: 0.1, returning: 0.4, pain: 0.05 } },
+  { id: 'localization', name: 'Localization', desc: 'Translated for every region you serve.', cost: 1.5e5, need: 80, fx: { potential: 0.1 } },
+  { id: 'security', name: 'Account security & 2FA', desc: 'Fewer hacked accounts, a calmer community.', cost: 7e4, need: 40, minYear: 9, fx: { churn: -0.05, sat: 2 } },
+  { id: 'voice', name: 'Built-in voice chat', desc: 'Groups form faster when they can talk.', cost: 9e4, need: 50, minYear: 10, fx: { sat: 3, churn: -0.05 } },
+  { id: 'housing', name: 'Player housing', desc: 'Homes to decorate, furniture to buy.', cost: 2e5, need: 90, minYear: 12, fx: { sat: 5, shop: 0.12 } },
+  { id: 'spectator', name: 'Spectator mode', desc: 'Watch the best players live. More esports viewers.', cost: 8e4, need: 50, requires: 'pvp', fx: { viewers: 0.25, wom: 0.05 } },
+  { id: 'companion', name: 'Companion app', desc: 'Check the auction house from your phone.', cost: 1.2e5, need: 60, minYear: 17, fx: { churn: -0.06, potential: 0.04 } },
+  { id: 'seasonpass', name: 'Season pass', desc: 'A seasonal reward track everyone works towards.', cost: 1.5e5, need: 70, minYear: 18, fx: { revenue: 0.12, decay: -0.1, pain: 0.05 } },
+  { id: 'crossplay', name: 'Cross-platform play', desc: 'One world across every platform.', cost: 4e5, need: 120, minYear: 20, fx: { potential: 0.12, wom: 0.1 } },
+]
+export const MMO_FEATURE_BY_ID = Object.fromEntries(MMO_FEATURES.map(f => [f.id, f]))
+
+export interface MmoEvent { id: string; name: string; desc: string; base: number; perPlayer: number; cooldown: number; fresh: number; sat: number; back: number; joins?: number; requires?: string }
+export const MMO_EVENTS: MmoEvent[] = [
+  { id: 'xp', name: 'Double XP weekend', desc: 'Cheap and quick. Tempts a few lapsed players back.', base: 3000, perPlayer: 0.03, cooldown: 4, fresh: 4, sat: 3, back: 0.03 },
+  { id: 'festival', name: 'Seasonal festival', desc: 'Limited-time quests and cosmetics.', base: 5000, perPlayer: 0.1, cooldown: 8, fresh: 12, sat: 8, back: 0.06 },
+  { id: 'tournament', name: 'PvP tournament', desc: 'A showcase that draws in new players.', base: 2e4, perPlayer: 0.05, cooldown: 10, fresh: 6, sat: 10, back: 0.03, joins: 0.01, requires: 'pvp' },
+  { id: 'worldboss', name: 'World boss invasion', desc: 'The whole server rallies against one enemy.', base: 1.5e4, perPlayer: 0.08, cooldown: 12, fresh: 18, sat: 6, back: 0.08, requires: 'raids' },
+]

@@ -2,7 +2,7 @@
 // One tick = one day; most economics run weekly. Other modules are re-exported so the UI imports one place.
 import { GENRE_BY_ID, OFFICES, PERK_BY_ID, PLATFORMS, RESEARCH_BY_ID, SIZE_BY_ID, TOPIC_BY_ID } from './data'
 import {
-  DAYS_PER_WEEK, WEEKS_PER_YEAR, genrePop, clamp, defaultPrice, earn, has, inflation, log, office,
+  DAYS_PER_WEEK, WEEKS_PER_YEAR, expectedTier, genrePop, clamp, defaultPrice, earn, has, inflation, log, office,
   pick, platformById, pushCapped, HISTORY_WEEKS, platformUsers, rand, reputation, researchAvailable, sround, spend, week, year,
 } from './core'
 import { mmoWeek } from './mmo'
@@ -27,7 +27,7 @@ export * from './esports'
 export * from './layout'
 export { resolveEvent } from './events'
 
-const SAVE_VERSION = 7
+const SAVE_VERSION = 8
 
 // ---------- new game / saves ----------
 export function newGame(company = 'Pixel Forge', tutorial = false): State {
@@ -111,6 +111,17 @@ export function migrate(raw: State): State {
     s.layout.desks = s.layout.desks.map(d => (d ? px(d) : null))
     s.layout.perks = Object.fromEntries(Object.entries(s.layout.perks).map(([k, v]) => [k, px(v)]))
     s.version = 7
+  }
+  if (s.version < 8) {
+    // MMO work slot, engine versions, features and per-event cooldowns
+    for (const g of s.games) {
+      const m = g.mmo as (typeof g.mmo & { expansion?: { progress: number; need: number } | null; eventCooldown?: number }) | undefined
+      if (!m) continue
+      fill(m, { focus: 0.7, features: [], engine: expectedTier(Math.floor(g.releaseWeek / WEEKS_PER_YEAR) + 1), cooldowns: { festival: m.eventCooldown ?? 0 } })
+      m.work = m.expansion ? { kind: 'expansion', progress: m.expansion.progress, need: m.expansion.need } : m.work ?? null
+      delete m.expansion; delete m.eventCooldown
+    }
+    s.version = 8
   }
   return s
 }

@@ -2,6 +2,7 @@
 // and a healthy scene keeps the game itself selling (or its MMO growing).
 import { ESPORTS_GENRES } from './data'
 import { earn, inflation, log, money, pushCapped, spend, week } from './core'
+import { mmoMods } from './mmo'
 import type { Game, State } from './types'
 
 export const SEASON_WEEKS = 26
@@ -45,7 +46,8 @@ export function targetViewers(s: State, g: Game) {
   const age = week(s) - g.releaseWeek
   const fade = Math.max(0.3, Math.exp(-age / (52 * 6)))
   const base = Math.sqrt(community) * 50 * ESPORTS_GENRES[g.genre] * (g.userScore / 10) ** 2 * fade
-  return base * (1 + 0.6 * Math.log10(1 + e.prize / (5e4 * inflation(s))))
+  const spectators = g.mmo ? 1 + mmoMods(g.mmo).viewers : 1
+  return base * spectators * (1 + 0.6 * Math.log10(1 + e.prize / (5e4 * inflation(s))))
 }
 
 export function esportsWeek(s: State, g: Game) {

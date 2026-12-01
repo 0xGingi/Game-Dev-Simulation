@@ -3,7 +3,7 @@
 //   bun run balance expert 20 3     # profile, years, runs
 // "casual" plays like a reasonable human (guesses genre mixes, polishes impatiently, hires slowly);
 // "expert" knows every hidden number and never stops working.
-import { GENRE_BY_ID, OFFICES, PERKS, RESEARCH, SIZE_BY_ID, type Area, type SizeId } from '../src/sim/data'
+import { GENRE_BY_ID, MMO_FEATURES, OFFICES, PERKS, RESEARCH, SIZE_BY_ID, type Area, type SizeId } from '../src/sim/data'
 import * as E from '../src/sim/engine'
 import type { State } from '../src/sim/types'
 
@@ -81,7 +81,13 @@ function monthly(s: State, expert: boolean) {
       const e = s.employees.find(x => x.assignment === 'idle' && !x.founder)
       if (e) E.assign(s, e.id, `live:${g.id}`)
     }
-    if (!g.mmo.expansion && g.mmo.weeksLive > 40 && s.cash > E.expansionCost(s) * 3) E.startExpansion(s, g.id)
+    const up = E.engineUpgrade(s, g.mmo)
+    if (!g.mmo.work && up && E.engineGap(s, g.mmo) > 0 && s.cash > up.cost * 3) E.startEngineUpgrade(s, g.id)
+    if (!g.mmo.work && g.mmo.weeksLive > 40 && s.cash > E.expansionCost(s) * 3 && chance(0.5)) E.startExpansion(s, g.id)
+    const feature = MMO_FEATURES.find(f => !E.featureBlocker(s, g.mmo!, f) && s.cash > E.featureCost(s, f) * (expert ? 4 : 8))
+    if (!g.mmo.work && feature && (expert || chance(0.4))) E.startFeature(s, g.id, feature.id)
+    const ev = ['worldboss', 'tournament', 'festival', 'xp'].find(id => !E.eventBlocker(s, g, id))
+    if (ev && s.cash > E.liveEventCost(s, g, ev) * 10) E.runEvent(s, g.id, ev)
   }
   const dlc = s.games.find(g => !g.mmo && !g.dlc.active && g.score >= 7 && g.dlc.count < 2 && s.cash > E.dlcCost(s, g) * 5)
   if (dlc && (expert || chance(0.3))) E.startDlc(s, dlc.id)

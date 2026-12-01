@@ -8,6 +8,7 @@ import { money, num, pct } from './format'
 import { EsportsBox } from './EsportsBox'
 import type { Preset } from './ProjectPanel'
 import { Icon } from './icons'
+import { Select } from './Select'
 
 function GameCard({ s, g, onPlan }: { s: State; g: Game; onPlan: (p: Preset) => void }) {
   const ports = E.availablePlatforms(s).filter(p => !g.platforms.some(x => x.id === p.id))
@@ -53,10 +54,8 @@ function GameCard({ s, g, onPlan }: { s: State; g: Game; onPlan: (p: Preset) => 
             <Icon name="bandage" /> Patch ({Math.round(g.bugs)} bugs) <small>{money(E.patchCost(g))}</small>
           </button>
           {ports.length > 0 && (
-            <select value="" onChange={e => e.target.value && act(st => E.port(st, g.id, e.target.value))}>
-              <option value="">Port to…</option>
-              {ports.map(p => <option key={p.id} value={p.id} disabled={s.cash < E.portCost(s, g, p.id)}>{p.name} ({money(E.portCost(s, g, p.id))})</option>)}
-            </select>
+            <Select value="" inline placeholder="Port to…" label={`Port ${g.name} to another platform`} onChange={v => act(st => E.port(st, g.id, v))}
+              options={ports.map(p => ({ value: p.id, label: p.name, hint: money(E.portCost(s, g, p.id)), disabled: s.cash < E.portCost(s, g, p.id) }))} />
           )}
         </>}
         <button onClick={() => onPlan({ kind: 'sequel', ref: g.id })} disabled={full} title={full ? 'All project slots are busy' : ''}><Icon name="sequel" /> Make a sequel</button>
@@ -79,10 +78,8 @@ function GameCard({ s, g, onPlan }: { s: State; g: Game; onPlan: (p: Preset) => 
               </span>
             ))}
             {idle.length > 0 && (
-              <select value="" onChange={e => e.target.value && act(st => E.assign(st, +e.target.value, `support:${g.id}`))}>
-                <option value="">+ Assign idle staff…</option>
-                {idle.map(e => <option key={e.id} value={e.id}>{e.name}</option>)}
-              </select>
+              <Select value="" inline placeholder="+ Assign idle staff…" label={`Assign someone to support ${g.name}`} onChange={v => act(st => E.assign(st, +v, `support:${g.id}`))}
+                options={idle.map(e => ({ value: String(e.id), label: e.name }))} />
             )}
           </div>
           {support.length > 0 && !g.dlc.active && <small className="muted">The support team is fixing bugs for free while no DLC is planned.</small>}
@@ -107,11 +104,9 @@ export function CatalogPanel({ s, onPlan }: { s: State; onPlan: (p: Preset) => v
         <Stat label="Lifetime revenue">{money(s.games.reduce((sum, g) => sum + g.revenue, 0))}</Stat>
       </div>
       <div className="row end">
-        <label className="inline">Sort
-          <select value={sort} onChange={e => setSort(e.target.value as typeof sort)}>
-            <option value="new">Newest</option><option value="week">This week</option><option value="score">Score</option><option value="revenue">Lifetime revenue</option>
-          </select>
-        </label>
+        <span className="muted">Sort</span>
+        <Select<typeof sort> value={sort} inline label="Sort games" onChange={setSort}
+          options={[{ value: 'new', label: 'Newest' }, { value: 'week', label: 'This week' }, { value: 'score', label: 'Score' }, { value: 'revenue', label: 'Lifetime revenue' }]} />
       </div>
       {[...s.games].sort((a, b) => key(b) - key(a)).map(g => <GameCard key={g.id} s={s} g={g} onPlan={onPlan} />)}
     </div>

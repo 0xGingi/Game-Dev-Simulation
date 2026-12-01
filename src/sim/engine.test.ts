@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test'
-import { AREAS, GENRE_BY_ID } from './data'
+import { AREAS, GENRE_BY_ID, MMO_FEATURE_BY_ID, MMO_FEATURES as MMO_FEATURES_ALL } from './data'
 import * as E from './engine'
 import type { Project, State } from './types'
 
@@ -118,7 +118,7 @@ test('v1 saves migrate', () => {
   for (const k of ['rivals', 'releases', 'awards', 'loans', 'perks', 'weekIn', 'weekOut']) delete s[k]
   s.employees.forEach((e: any) => delete e.traits)
   const m = E.migrate(s)
-  expect(m.version).toBe(7)
+  expect(m.version).toBe(8)
   expect(m.rivals.length).toBeGreaterThan(0)
   run(m, 30)
 })
@@ -287,4 +287,72 @@ test('a first small game earns enough RP for the cheapest research', async () =>
   ship(s)
   const cheapest = Math.min(...RESEARCH.filter(r => E.researchAvailable(s, r.id) && r.cash === 0).map(r => r.rp))
   expect(s.rp).toBeGreaterThanOrEqual(cheapest)
+})
+
+function liveMmo(year = 12) {
+  const s = rich()
+  s.day = 7 * 52 * (year - 1)
+  const gm = ship(s, { genre: 'rpg', alloc: alloc('rpg') })
+  gm.mmo = E.launchMmo(s, gm, 'sub', 1)
+  for (let i = 0; i < 4; i++) s.employees.push({ ...s.employees[0], id: 950 + i, founder: false, traits: [], design: 60, tech: 60, art: 60, assignment: `live:${gm.id}` })
+  return { s, gm, m: gm.mmo }
+}
+
+test('MMO features: one job at a time, effects apply when built', () => {
+  const { s, gm, m } = liveMmo()
+  expect(E.mmoMods(m).churn).toBe(0)
+  E.startFeature(s, gm.id, 'guilds')
+  expect(m.work?.id).toBe('guilds')
+  expect(E.featureBlocker(s, m, MMO_FEATURE_BY_ID.auction)).toBe('The live team is busy')
+  expect(E.featureBlocker(s, m, MMO_FEATURE_BY_ID.raids)).toBe('Needs Guilds')
+  run(s, 7 * 10)
+  expect(m.features).toContain('guilds')
+  expect(m.work).toBeNull()
+  expect(E.mmoMods(m).churn).toBeLessThan(0)
+  expect(E.featureBlocker(s, m, MMO_FEATURE_BY_ID.raids)).toBeNull()
+})
+
+test('MMO engine: an outdated world is penalised until upgraded', () => {
+  const { s, gm, m } = liveMmo(12)
+  s.research.push('engine:2', 'engine:3')
+  expect(E.engineGap(s, m)).toBeGreaterThan(0)
+  const before = E.mmoPotential(s, gm)
+  E.startEngineUpgrade(s, gm.id)
+  expect(m.work?.kind).toBe('engine')
+  run(s, 7 * 20)
+  expect(m.engine).toBe(3)
+  expect(E.mmoPotential(s, gm)).toBeGreaterThan(before)
+})
+
+test('MMO events: requirements and per-event cooldowns', () => {
+  const { s, gm, m } = liveMmo()
+  expect(E.eventBlocker(s, gm, 'tournament')).toBe('Needs PvP arenas')
+  E.runEvent(s, gm.id, 'xp')
+  expect(m.cooldowns.xp).toBe(4)
+  expect(E.eventBlocker(s, gm, 'xp')).toContain('Ready in')
+  expect(E.eventBlocker(s, gm, 'festival')).toBeNull()
+})
+
+test('v7 saves migrate MMO expansions into the work slot', () => {
+  const { s, m } = liveMmo()
+  const legacy = s as any
+  legacy.version = 7
+  delete legacy.games.at(-1).mmo.work; delete legacy.games.at(-1).mmo.features; delete legacy.games.at(-1).mmo.engine; delete legacy.games.at(-1).mmo.cooldowns
+  Object.assign(legacy.games.at(-1).mmo, { expansion: { progress: 40, need: 250 }, eventCooldown: 3 })
+  const out = E.migrate(legacy)
+  const mm = out.games.at(-1)!.mmo!
+  expect(mm.work).toEqual({ kind: 'expansion', progress: 40, need: 250 })
+  expect(mm.cooldowns.festival).toBe(3)
+  expect(mm.features).toEqual([])
+  expect(mm.engine).toBeGreaterThanOrEqual(1)
+  expect(m).toBeDefined()
+})
+
+test('MMO population stays near its market even with every feature built', () => {
+  const { s, gm, m } = liveMmo(20)
+  m.features = MMO_FEATURES_ALL.map(f => f.id)
+  m.satisfaction = 100
+  E.setServers(s, gm.id, 'na', 5000)
+  run(s, 7 * 52 * 3)
+  expect(m.players).toBeLessThan(E.mmoPotential(s, gm) * 1.5)
 })

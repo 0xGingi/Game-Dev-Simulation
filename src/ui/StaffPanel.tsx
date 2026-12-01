@@ -6,6 +6,7 @@ import { act } from '../store'
 import { Bar } from './bits'
 import { money } from './format'
 import { Icon } from './icons'
+import { Select } from './Select'
 
 const SKILLS: Skill[] = ['design', 'tech', 'art']
 const SKILL_COLOR: Record<Skill, string> = { design: '#ff8a65', tech: '#4fc3f7', art: '#ba68c8' }
@@ -41,15 +42,17 @@ function EmployeeRow({ s, e, selected }: { s: State; e: Employee; selected: bool
             <p className="muted">{away || `${(E.productivity(s, e) * 100).toFixed(0)}% productivity`}{!away && seat(s, e)}</p>
           </div>
         </div>
-        <select value={e.assignment} onChange={ev => act(st => E.assign(st, e.id, ev.target.value as Assignment))}>
-          {s.projects.map(p => <option key={p.id} value={`dev:${p.id}`}>{p.contract ? 'Contract' : 'Dev'}: {p.name}</option>)}
-          {e.assignment.startsWith('dev:') && !E.projectOf(s, e) && <option value={e.assignment}>Development (no project)</option>}
-          <option value="research">Research</option>
-          <option value="contract">Contract work</option>
-          {lives.map(g => <option key={g.id} value={`live:${g.id}`}>Live ops: {g.name}</option>)}
-          {supportable.map(g => <option key={g.id} value={`support:${g.id}`}>Support: {g.name}{g.dlc.active ? ' (DLC)' : ''}</option>)}
-          <option value="idle">Idle</option>
-        </select>
+        <div className="assign-select">
+          <Select<Assignment> value={e.assignment} label={`${e.name}'s job`} onChange={v => act(st => E.assign(st, e.id, v))} options={[
+            ...s.projects.map(p => ({ value: `dev:${p.id}` as Assignment, label: p.name, hint: p.contract ? 'Contract job' : 'Game project' })),
+            ...(e.assignment.startsWith('dev:') && !E.projectOf(s, e) ? [{ value: e.assignment, label: 'Development (no project)' }] : []),
+            { value: 'research', label: 'Research', hint: 'Earn research points' },
+            { value: 'contract', label: 'Contract work', hint: 'Steady side income' },
+            ...lives.map(g => ({ value: `live:${g.id}` as Assignment, label: `Live ops: ${g.name}` })),
+            ...supportable.map(g => ({ value: `support:${g.id}` as Assignment, label: `Support: ${g.name}`, hint: g.dlc.active ? 'DLC in production' : 'Fixing bugs' })),
+            { value: 'idle', label: 'Idle' },
+          ]} />
+        </div>
       </div>
       <div className="grid2">
         <Skills e={e} />
@@ -61,7 +64,7 @@ function EmployeeRow({ s, e, selected }: { s: State; e: Employee; selected: bool
       </div>
       <div className="row wrap actions">
         <button disabled={!!e.away} onClick={() => act(st => E.vacation(st, e.id))}><Icon name="beach" /> Vacation</button>
-        <select value={skill} onChange={ev => setSkill(ev.target.value as Skill)} aria-label="Training skill">{SKILLS.map(k => <option key={k}>{k}</option>)}</select>
+        <Select<Skill> value={skill} inline label="Training skill" onChange={setSkill} options={SKILLS.map(k => ({ value: k, label: k[0].toUpperCase() + k.slice(1), hint: `Currently ${Math.round(e[k])}` }))} />
         <button disabled={!!e.away || s.cash < E.trainCost(s, e, skill)} onClick={() => act(st => E.train(st, e.id, skill))}><Icon name="book" /> Train <small>{money(E.trainCost(s, e, skill))}</small></button>
         {!e.founder && <>
           <button onClick={() => act(st => E.setSalary(st, e.id, e.salary * 1.1))}>Raise +10%</button>

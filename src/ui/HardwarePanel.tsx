@@ -6,6 +6,7 @@ import { act } from '../store'
 import { Spark, Stat } from './bits'
 import { money, num } from './format'
 import { Icon } from './icons'
+import { Select } from './Select'
 
 const TIERS = Object.keys(CONSOLE_TIERS) as E.Tier[]
 
@@ -26,19 +27,16 @@ function Designer({ s }: { s: State }) {
       <div className="row">
         <label className="grow">Name<input value={name} onChange={e => setName(e.target.value)} maxLength={24} /></label>
         <label className="grow">Tier
-          <select value={tier} onChange={e => { const t = e.target.value as E.Tier; setTier(t); setPrice(E.refPrice(s, t)) }}>
-            {TIERS.map(t => <option key={t} value={t}>{CONSOLE_TIERS[t].name} · R&D {money(E.consoleRnd(s, t, backCompat))}</option>)}
-          </select>
+          <Select<E.Tier> value={tier} onChange={t => { setTier(t); setPrice(E.refPrice(s, t)) }}
+            options={TIERS.map(t => ({ value: t, label: CONSOLE_TIERS[t].name, hint: `R&D ${money(E.consoleRnd(s, t, backCompat))} · ${CONSOLE_TIERS[t].mmo ? 'supports online games' : 'no online games'}` }))} />
         </label>
         <label>Price $<input type="number" min={49} max={1999} value={price} onChange={e => setPrice(+e.target.value)} /></label>
       </div>
       {s.consoles.length > 0 && (
         <div className="row wrap">
           <label className="grow">Successor to
-            <select value={pred} onChange={e => setPred(e.target.value)}>
-              <option value="">— a brand new line —</option>
-              {s.consoles.map(c => <option key={c.id} value={c.id}>{c.name} (gen {c.gen})</option>)}
-            </select>
+            <Select value={pred || 'none'} onChange={v => setPred(v === 'none' ? '' : v)}
+              options={[{ value: 'none', label: 'A brand new line' }, ...s.consoles.map(c => ({ value: c.id, label: c.name, hint: `Generation ${c.gen}${c.retired ? ' · discontinued' : ''}` }))]} />
           </label>
           {pred && (
             <label className="toggle">

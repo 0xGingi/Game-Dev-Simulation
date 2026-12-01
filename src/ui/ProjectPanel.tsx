@@ -6,6 +6,7 @@ import { act } from '../store'
 import { Bar } from './bits'
 import { money, num, pct } from './format'
 import { Icon } from './icons'
+import { Select } from './Select'
 
 export interface Preset { kind: 'sequel' | 'remaster'; ref: number }
 
@@ -131,19 +132,16 @@ function Planner({ s, preset, clearPreset, onDone }: { s: State; preset: Preset 
       </div>
       <div className="row">
         <label className="grow">Topic
-          <select value={topic} onChange={e => setTopic(e.target.value)} disabled={locked}>
-            {(locked ? [topic] : topics).map(t => <option key={t} value={t}>{TOPIC_BY_ID[t].name}{s.trend.topic === t ? ' (trending)' : ''}</option>)}
-          </select>
+          <Select value={topic} onChange={setTopic} disabled={locked}
+            options={(locked ? [topic] : topics).map(t => ({ value: t, label: TOPIC_BY_ID[t].name, hint: s.trend.topic === t ? 'Trending now' : undefined }))} />
         </label>
         <label className="grow">Genre
-          <select value={genre} onChange={e => setGenre(e.target.value)} disabled={locked}>
-            {(locked ? [genre] : genres).map(g => <option key={g} value={g}>{GENRE_BY_ID[g].name}{s.trend.genre === g ? ' (trending)' : ''}</option>)}
-          </select>
+          <Select value={genre} onChange={setGenre} disabled={locked}
+            options={(locked ? [genre] : genres).map(g => ({ value: g, label: GENRE_BY_ID[g].name, hint: s.trend.genre === g ? 'Trending now' : undefined }))} />
         </label>
         <label className="grow">Size
-          <select value={spec.size} onChange={e => setSize(e.target.value as SizeId)} disabled={preset?.kind === 'remaster'}>
-            {sizes.map(z => <option key={z} value={z}>{SIZE_BY_ID[z].name} ({SIZE_BY_ID[z].minTeam}+ devs)</option>)}
-          </select>
+          <Select<SizeId> value={spec.size} onChange={setSize} disabled={preset?.kind === 'remaster'}
+            options={sizes.map(z => ({ value: z, label: SIZE_BY_ID[z].name, hint: `${SIZE_BY_ID[z].minTeam}+ developers · ideal team ${SIZE_BY_ID[z].idealTeam}` }))} />
         </label>
       </div>
       <RivalWatch s={s} genre={genre} />
@@ -212,10 +210,8 @@ function TeamRow({ s, p }: { s: State; p: Project }) {
         </span>
       ))}
       {bench.length > 0 && (
-        <select value="" onChange={ev => ev.target.value && act(st => E.assign(st, +ev.target.value, `dev:${p.id}`))}>
-          <option value="">+ Add someone…</option>
-          {bench.map(e => <option key={e.id} value={e.id}>{e.name} ({assignmentLabel(s, e)})</option>)}
-        </select>
+        <Select value="" inline placeholder="+ Add someone…" label="Add someone to this project" onChange={v => act(st => E.assign(st, +v, `dev:${p.id}`))}
+          options={bench.map(e => ({ value: String(e.id), label: e.name, hint: assignmentLabel(s, e) }))} />
       )}
     </div>
   )
