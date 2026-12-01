@@ -267,7 +267,7 @@ const TEMPLATES: Template[] = [
 const BY_KEY = Object.fromEntries(TEMPLATES.map(t => [t.key, t]))
 
 export function rollEvent(s: State) {
-  if (s.event || s.eventCooldown > 0 || Math.random() > 0.1) return
+  if (s.event || s.eventCooldown > 0 || Math.random() > 0.07) return
   const ready = TEMPLATES.map(t => ({ t, e: t.build(s) })).filter((x): x is { t: Template; e: PendingEvent } => !!x.e)
   if (!ready.length) return
   let roll = rand(0, ready.reduce((sum, x) => sum + x.t.weight, 0))
@@ -280,6 +280,6 @@ export function resolveEvent(s: State, choice: number) {
   const e = s.event
   if (!e || e.options[choice]?.disabled) return
   s.event = null
-  s.eventCooldown = 4
+  s.eventCooldown = 10 // weeks of quiet after each decision
   BY_KEY[e.key]?.resolve(s, choice, e.data)
 }

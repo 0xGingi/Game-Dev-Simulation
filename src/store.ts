@@ -5,7 +5,8 @@ import type { State } from './sim/types'
 import { maybeAutoUpload } from './cloud'
 
 const KEY = 'studio-sim-save'
-const SPEEDS = [0, 220, 90, 25] // ms per day; 0 = paused
+// ms per in-game day; 0 = paused. Normal ≈ 5s per week, so a small game takes about a minute.
+const SPEEDS = [0, 700, 280, 90]
 
 function load(): State | null {
   try {

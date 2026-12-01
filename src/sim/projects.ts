@@ -197,7 +197,7 @@ function devDayFor(s: State, p: Project) {
   let out = 0
   for (const e of team) {
     const prod = productivity(s, e)
-    if (p.phase === 'polish') { p.bugs = Math.max(0, p.bugs - (e.tech / 12) * prod * fixMult); continue }
+    if (p.phase === 'polish') { p.bugs = Math.max(0, p.bugs - (e.tech / 20) * prod * fixMult); continue }
     let mine = 0
     for (const a of AREAS) {
       const v = (p.alloc[a] * skillFor(s, e, a) / 20) * prod * eff
