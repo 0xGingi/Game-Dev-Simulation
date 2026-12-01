@@ -441,7 +441,12 @@ section h3 { margin-top: 14px; }
 }
 .feed-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px; }
 .feed-head h3 { color: var(--phosphor); margin: 0; text-shadow: 0 0 6px #7ef0c255; }
-.feed ul { list-style: none; margin: 0; padding: 0; overflow-y: auto; flex: 1; }
+.feed ul {
+  list-style: none; margin: 0; padding: 0; flex: 1; min-height: 0;
+  overflow: hidden; /* a ticker, not a log: newest items that fit, older ones fade out ("All news" has the rest) */
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 36px), transparent);
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 36px), transparent);
+}
 .feed li { display: grid; grid-template-columns: 18px 1fr auto; gap: 8px; align-items: baseline; padding: 5px 0; border-bottom: 1px dashed #ffffff1c; font-size: 15px; }
 .feed li .icon { align-self: center; }
 .feed li small { color: var(--phosphor-dim); white-space: nowrap; font-size: 13px; }
