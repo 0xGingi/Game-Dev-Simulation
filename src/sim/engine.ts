@@ -27,7 +27,7 @@ export * from './esports'
 export * from './layout'
 export { resolveEvent } from './events'
 
-const SAVE_VERSION = 8
+const SAVE_VERSION = 9
 
 // ---------- new game / saves ----------
 export function newGame(company = 'Pixel Forge', tutorial = false): State {
@@ -123,6 +123,10 @@ export function migrate(raw: State): State {
     }
     s.version = 8
   }
+  if (s.version < 9) {
+    for (const p of s.projects) fill(p, { ads: {} })
+    s.version = 9
+  }
   return s
 }
 
@@ -148,11 +152,11 @@ export function weeklySales(s: State, gm: Game) {
     const age = w - gp.week
     const audience = platformUsers(s, p) * p.spend * genrePop(s) * (p.aff[gm.genre] ?? 0.7) * trend
     const curve = tail + (1 - tail) * Math.exp(-age / decay) * crowd
-    const hype = 1 + (gm.hype / 40) * Math.exp(-age / 3)
+    const hype = 1 + (gm.hype / 60) * Math.exp(-age / 3)
     const potential = audience * appeal * 0.15 * size.reach * series
     const saturation = Math.max(0.2, 1 - gp.sold / Math.max(1, potential)) // ponytail: floor = new players keep discovering it
     const fanBoost = 1 + 0.35 * Math.log10(1 + s.fans / 5000) * Math.exp(-age / 4) // ponytail: log keeps the fan loop from snowballing
-    const u = sround(audience * appeal * 0.016 * size.reach * series * curve * hype * fanBoost * bump * saturation * priceMult * rand(0.9, 1.1))
+    const u = sround(audience * appeal * 0.012 * size.reach * series * curve * hype * fanBoost * bump * saturation * priceMult * rand(0.9, 1.1))
     gp.sold += u
     units += u
   }

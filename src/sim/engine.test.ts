@@ -20,7 +20,7 @@ function ship(s: State, spec: Partial<E.ProjectSpec> = {}) {
 const project = (over: Partial<Project>): Project => ({
   name: 'x', topic: 'fantasy', genre: 'rpg', size: 'small', platforms: ['pc'], progress: 1, phase: 'polish', bugs: 0, hype: 0,
   crunch: false, engineTier: 1, mmoModel: 'sub', cost: 0, startDay: 0, kind: 'new', ref: null, speed: 1, publisher: null, id: 999, crunchWeeks: 0, contract: null,
-  overpromised: false, alloc: alloc('rpg'), points: Object.fromEntries(AREAS.map(a => [a, 15])) as Project['points'], ...over,
+  overpromised: false, ads: {}, alloc: alloc('rpg'), points: Object.fromEntries(AREAS.map(a => [a, 15])) as Project['points'], ...over,
 })
 
 test('first game ships with sane reviews and earns money', () => {
@@ -118,7 +118,7 @@ test('v1 saves migrate', () => {
   for (const k of ['rivals', 'releases', 'awards', 'loans', 'perks', 'weekIn', 'weekOut']) delete s[k]
   s.employees.forEach((e: any) => delete e.traits)
   const m = E.migrate(s)
-  expect(m.version).toBe(8)
+  expect(m.version).toBe(9)
   expect(m.rivals.length).toBeGreaterThan(0)
   run(m, 30)
 })

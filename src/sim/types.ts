@@ -114,6 +114,7 @@ export interface Project {
   speed: number // dev-time multiplier (remasters are quicker)
   publisher: Deal | null
   overpromised: boolean
+  ads: Record<string, number> // marketing campaigns run, by type (each type has a per-project cap)
 }
 
 export interface GamePlatform { id: string; week: number; sold: number }

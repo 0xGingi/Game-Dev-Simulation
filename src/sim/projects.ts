@@ -134,7 +134,7 @@ export function startProject(s: State, spec: ProjectSpec) {
     bugs: 0, crunch: false, engineTier: engineTier(s), cost, startDay: s.day,
     hype: !ref ? 0 : kind === 'sequel' ? clamp((ref.score - 5) * 8, 0, 40) : ref.score * 4,
     kind, ref: ref?.id ?? null, speed: kind === 'remaster' ? 0.45 : 1, crunchWeeks: 0, contract: null,
-    publisher: deal ? { name: deal.name, cut: deal.cut, hype: deal.hype } : null, overpromised: false,
+    publisher: deal ? { name: deal.name, cut: deal.cut, hype: deal.hype } : null, overpromised: false, ads: {},
   }
   s.projects.push(p)
   assignTeam(s, p.id, spec.team)
@@ -160,8 +160,9 @@ export function setCrunch(s: State, pid: number, on: boolean) {
 export function marketing(s: State, pid: number, id: string) {
   const p = projectById(s, pid)
   const m = MARKETING.find(x => x.id === id)
-  if (!p || p.contract || !m || s.cash < m.cost || (m.requires && !has(s, m.requires))) return
+  if (!p || p.contract || !m || s.cash < m.cost || (m.requires && !has(s, m.requires)) || (p.ads[id] ?? 0) >= m.max) return
   spend(s, m.cost, 'marketing')
+  p.ads[id] = (p.ads[id] ?? 0) + 1
   p.hype = Math.min(100, p.hype + m.hype * (1 - p.hype / 150))
   log(s, `${m.name} for "${p.name}" — hype is building.`)
 }
@@ -231,7 +232,7 @@ function devDayFor(s: State, p: Project) {
     out += mine
     if (!p.contract) p.bugs += mine * 0.22 * bugRate(e) * qa * chaos * (p.crunch ? 1.6 : 1)
   }
-  s.rp += out * 0.2 // a first small game earns enough for a topic
+  s.rp += out * 0.15 // a first small game still earns enough for a topic
   if (p.contract) {
     const c = p.contract
     p.progress = Math.min(1, ...Object.entries(c.req).map(([a, need]) => p.points[a as Area] / (need ?? 1)))
@@ -310,7 +311,7 @@ export function acceptContract(s: State, offerId: number, team: number[]) {
   const p: Project = {
     id: s.nextId++, name: `${o.title} for ${o.client}`, topic: 'fantasy', genre: 'action', size: 'small', platforms: [], mmoModel: 'sub',
     alloc, progress: 0, phase: 'dev', points: zeroPoints(), bugs: 0, hype: 0, crunch: false, engineTier: engineTier(s), cost: 0,
-    startDay: s.day, kind: 'contract', ref: null, speed: 1, crunchWeeks: 0, publisher: null, overpromised: false,
+    startDay: s.day, kind: 'contract', ref: null, speed: 1, crunchWeeks: 0, publisher: null, overpromised: false, ads: {},
     contract: { client: o.client, req: o.req, deadline: week(s) + o.weeks, pay: o.pay, penalty: o.penalty },
   }
   s.projects.push(p)

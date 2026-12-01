@@ -149,11 +149,11 @@ export interface Size {
   budget: number // up-front production cost (assets, QA, etc.)
 }
 export const SIZES: Size[] = [
-  { id: 'small', name: 'Small', days: 56, idealTeam: 1, minTeam: 1, expect: 55, reach: 1, price: 10, budget: 0 },
-  { id: 'medium', name: 'Medium', days: 84, idealTeam: 3, minTeam: 2, expect: 300, reach: 2, price: 20, budget: 4e4 },
-  { id: 'large', name: 'Large', days: 112, idealTeam: 6, minTeam: 3, expect: 900, reach: 3, price: 35, budget: 6e5 },
-  { id: 'aaa', name: 'AAA', days: 168, idealTeam: 12, minTeam: 6, expect: 2800, reach: 4.5, price: 60, budget: 1.2e7 },
-  { id: 'mmo', name: 'MMO', days: 252, idealTeam: 10, minTeam: 5, expect: 3500, reach: 4, price: 40, budget: 2e7 },
+  { id: 'small', name: 'Small', days: 84, idealTeam: 1, minTeam: 1, expect: 83, reach: 1, price: 10, budget: 0 },
+  { id: 'medium', name: 'Medium', days: 126, idealTeam: 3, minTeam: 2, expect: 450, reach: 2, price: 20, budget: 4e4 },
+  { id: 'large', name: 'Large', days: 168, idealTeam: 6, minTeam: 3, expect: 1350, reach: 3, price: 35, budget: 6e5 },
+  { id: 'aaa', name: 'AAA', days: 252, idealTeam: 12, minTeam: 6, expect: 4200, reach: 4.5, price: 60, budget: 1.2e7 },
+  { id: 'mmo', name: 'MMO', days: 364, idealTeam: 10, minTeam: 5, expect: 5250, reach: 4, price: 40, budget: 2e7 },
 ]
 
 export interface Office { name: string; cap: number; slots: number; projects: number; rent: number; cost: number; wall: string; floor: string }
@@ -179,32 +179,32 @@ export interface Research {
 export const RESEARCH: Research[] = [
   ...GENRES.filter(x => !START_GENRES.includes(x.id)).map((x, i): Research => ({
     id: `genre:${x.id}`, name: `${x.name} genre`, desc: `Unlocks the ${x.name} genre.`,
-    rp: 20 + i * 10, cash: 0, minYear: x.year, unlock: { genre: x.id },
+    rp: (20 + i * 10) * 4, cash: 0, minYear: x.year, unlock: { genre: x.id },
   })),
-  ...TOPICS.filter(x => !START_TOPICS.includes(x.id)).map((x): Research => ({
-    id: `topic:${x.id}`, name: `${x.name} topic`, desc: `Unlocks the ${x.name} topic.`, rp: 8, cash: 0, unlock: { topic: x.id },
+  ...TOPICS.filter(x => !START_TOPICS.includes(x.id)).map((x, i): Research => ({
+    id: `topic:${x.id}`, name: `${x.name} topic`, desc: `Unlocks the ${x.name} topic.`, rp: i < 6 ? 8 : 40, cash: 0, unlock: { topic: x.id },
   })),
-  { id: 'size:medium', name: 'Medium games', desc: 'Bigger scope, bigger reach. Needs 2+ developers.', rp: 30, cash: 5e3, unlock: { size: 'medium' } },
-  { id: 'size:large', name: 'Large games', desc: 'Needs 3+ developers.', rp: 120, cash: 4e4, requires: 'size:medium', unlock: { size: 'large' } },
-  { id: 'size:aaa', name: 'AAA production', desc: 'Blockbusters. Needs 6+ developers.', rp: 400, cash: 3e5, requires: 'size:large', minYear: 10, unlock: { size: 'aaa' } },
-  { id: 'netcode', name: 'Netcode', desc: 'Online play foundations. Required for MMOs.', rp: 150, cash: 5e4, minYear: 7 },
-  { id: 'size:mmo', name: 'MMO development', desc: 'Persistent online worlds with live operations. Needs 5+ developers.', rp: 600, cash: 5e5, requires: 'netcode', minYear: 9, unlock: { size: 'mmo' } },
-  { id: 'engine:2', name: 'Engine v2', desc: 'Better tech: raises review ceiling.', rp: 60, cash: 2e4, minYear: 3 },
-  { id: 'engine:3', name: 'Engine v3', desc: 'Better tech: raises review ceiling.', rp: 200, cash: 8e4, minYear: 8, requires: 'engine:2' },
-  { id: 'engine:4', name: 'Engine v4', desc: 'Better tech: raises review ceiling.', rp: 500, cash: 3e5, minYear: 13, requires: 'engine:3' },
-  { id: 'engine:5', name: 'Engine v5', desc: 'Better tech: raises review ceiling.', rp: 1000, cash: 8e5, minYear: 18, requires: 'engine:4' },
-  { id: 'engine:6', name: 'Engine v6', desc: 'Better tech: raises review ceiling.', rp: 1800, cash: 2e6, minYear: 23, requires: 'engine:5' },
-  { id: 'engine:7', name: 'Engine v7', desc: 'Better tech: raises review ceiling.', rp: 3000, cash: 5e6, minYear: 28, requires: 'engine:6' },
-  { id: 'analytics', name: 'Player analytics', desc: 'Shows live genre-fit and topic-combo ratings while planning.', rp: 80, cash: 1e4 },
-  { id: 'qa', name: 'QA department', desc: 'Developers create 30% fewer bugs.', rp: 100, cash: 3e4 },
-  { id: 'marketing:tv', name: 'TV advertising', desc: 'Unlocks TV ad campaigns.', rp: 60, cash: 1e4, minYear: 4 },
-  { id: 'marketing:expo', name: 'Expo presence', desc: 'Unlocks expo booths (huge hype).', rp: 200, cash: 5e4, minYear: 8 },
-  { id: 'digital', name: 'Digital storefront', desc: 'Games sell more in their long tail, and retired platforms keep a larger legacy audience.', rp: 250, cash: 1e5, minYear: 12 },
-  { id: 'servertech', name: 'Server tech', desc: 'MMO servers hold 50% more players and cost 25% less.', rp: 300, cash: 2e5, requires: 'netcode' },
-  { id: 'liveops', name: 'Live-ops tooling', desc: 'Live teams produce MMO content 50% faster.', rp: 250, cash: 1.5e5, requires: 'size:mmo' },
-  { id: 'esports', name: 'Esports leagues', desc: 'Run professional leagues for competitive games (Action, Shooter, Strategy, Racing).', rp: 250, cash: 1.5e5, minYear: 8 },
-  { id: 'hardware', name: 'Hardware lab', desc: 'Design and launch your own game console.', rp: 1500, cash: 2e6, minYear: 14, requires: 'engine:4' },
-  { id: 'anticheat', name: 'Anti-cheat & moderation', desc: 'MMO base churn reduced and satisfaction up.', rp: 200, cash: 1e5, requires: 'size:mmo' },
+  { id: 'size:medium', name: 'Medium games', desc: 'Bigger scope, bigger reach. Needs 2+ developers.', rp: 60, cash: 5e3, unlock: { size: 'medium' } },
+  { id: 'size:large', name: 'Large games', desc: 'Needs 3+ developers.', rp: 400, cash: 4e4, requires: 'size:medium', unlock: { size: 'large' } },
+  { id: 'size:aaa', name: 'AAA production', desc: 'Blockbusters. Needs 6+ developers.', rp: 1500, cash: 3e5, requires: 'size:large', minYear: 10, unlock: { size: 'aaa' } },
+  { id: 'netcode', name: 'Netcode', desc: 'Online play foundations. Required for MMOs.', rp: 600, cash: 5e4, minYear: 7 },
+  { id: 'size:mmo', name: 'MMO development', desc: 'Persistent online worlds with live operations. Needs 5+ developers.', rp: 2500, cash: 5e5, requires: 'netcode', minYear: 9, unlock: { size: 'mmo' } },
+  { id: 'engine:2', name: 'Engine v2', desc: 'Better tech: raises review ceiling.', rp: 180, cash: 2e4, minYear: 3 },
+  { id: 'engine:3', name: 'Engine v3', desc: 'Better tech: raises review ceiling.', rp: 600, cash: 8e4, minYear: 8, requires: 'engine:2' },
+  { id: 'engine:4', name: 'Engine v4', desc: 'Better tech: raises review ceiling.', rp: 1500, cash: 3e5, minYear: 13, requires: 'engine:3' },
+  { id: 'engine:5', name: 'Engine v5', desc: 'Better tech: raises review ceiling.', rp: 3000, cash: 8e5, minYear: 18, requires: 'engine:4' },
+  { id: 'engine:6', name: 'Engine v6', desc: 'Better tech: raises review ceiling.', rp: 5400, cash: 2e6, minYear: 23, requires: 'engine:5' },
+  { id: 'engine:7', name: 'Engine v7', desc: 'Better tech: raises review ceiling.', rp: 9000, cash: 5e6, minYear: 28, requires: 'engine:6' },
+  { id: 'analytics', name: 'Player analytics', desc: 'Shows live genre-fit and topic-combo ratings while planning.', rp: 250, cash: 1e4 },
+  { id: 'qa', name: 'QA department', desc: 'Developers create 30% fewer bugs.', rp: 400, cash: 3e4 },
+  { id: 'marketing:tv', name: 'TV advertising', desc: 'Unlocks TV ad campaigns.', rp: 240, cash: 1e4, minYear: 4 },
+  { id: 'marketing:expo', name: 'Expo presence', desc: 'Unlocks expo booths (huge hype).', rp: 800, cash: 5e4, minYear: 8 },
+  { id: 'digital', name: 'Digital storefront', desc: 'Games sell more in their long tail, and retired platforms keep a larger legacy audience.', rp: 1000, cash: 1e5, minYear: 12 },
+  { id: 'servertech', name: 'Server tech', desc: 'MMO servers hold 50% more players and cost 25% less.', rp: 1200, cash: 2e5, requires: 'netcode' },
+  { id: 'liveops', name: 'Live-ops tooling', desc: 'Live teams produce MMO content 50% faster.', rp: 1000, cash: 1.5e5, requires: 'size:mmo' },
+  { id: 'esports', name: 'Esports leagues', desc: 'Run professional leagues for competitive games (Action, Shooter, Strategy, Racing).', rp: 1000, cash: 1.5e5, minYear: 8 },
+  { id: 'hardware', name: 'Hardware lab', desc: 'Design and launch your own game console.', rp: 6000, cash: 2e6, minYear: 14, requires: 'engine:4' },
+  { id: 'anticheat', name: 'Anti-cheat & moderation', desc: 'MMO base churn reduced and satisfaction up.', rp: 800, cash: 1e5, requires: 'size:mmo' },
 ]
 
 export const GENRE_BY_ID = Object.fromEntries(GENRES.map(x => [x.id, x]))
@@ -214,9 +214,9 @@ export const SIZE_BY_ID = Object.fromEntries(SIZES.map(x => [x.id, x])) as Recor
 export const RESEARCH_BY_ID = Object.fromEntries(RESEARCH.map(x => [x.id, x]))
 
 export const MARKETING = [
-  { id: 'mag', name: 'Magazine ads', cost: 5e3, hype: 8 },
-  { id: 'tv', name: 'TV campaign', cost: 6e4, hype: 25, requires: 'marketing:tv' },
-  { id: 'expo', name: 'Expo booth', cost: 2e5, hype: 45, requires: 'marketing:expo' },
+  { id: 'mag', name: 'Magazine ads', cost: 5e3, hype: 8, max: 3 },
+  { id: 'tv', name: 'TV campaign', cost: 6e4, hype: 25, max: 2, requires: 'marketing:tv' },
+  { id: 'expo', name: 'Expo booth', cost: 2e5, hype: 45, max: 1, requires: 'marketing:expo' },
 ]
 
 export const FIRST = ['Alex', 'Sam', 'Jordan', 'Riley', 'Casey', 'Morgan', 'Taylor', 'Jamie', 'Avery', 'Quinn', 'Rowan', 'Kai', 'Noor', 'Ines', 'Mateo', 'Yuki', 'Priya', 'Lena', 'Omar', 'Zoe', 'Felix', 'Hana', 'Theo', 'Mila', 'Ravi', 'Ada', 'Leo', 'Sora', 'Iris', 'Bo']

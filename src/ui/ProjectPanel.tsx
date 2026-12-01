@@ -297,12 +297,16 @@ function ProjectDetail({ s, p }: { s: State; p: Project }) {
           </label>
           <h3>Marketing</h3>
           <div className="row wrap">
-            {MARKETING.map(m => (
-              <button key={m.id} disabled={(m.requires && !E.has(s, m.requires)) || s.cash < m.cost} onClick={() => act(st => E.marketing(st, p.id, m.id))}
-                title={m.requires && !E.has(s, m.requires) ? 'Needs research' : `+${m.hype} hype`}>
-                {m.name} <small>{money(m.cost)}</small>
-              </button>
-            ))}
+            {MARKETING.map(m => {
+              const left = m.max - (p.ads[m.id] ?? 0)
+              const locked = m.requires && !E.has(s, m.requires)
+              return (
+                <button key={m.id} disabled={!!locked || left <= 0 || s.cash < m.cost} onClick={() => act(st => E.marketing(st, p.id, m.id))}
+                  title={locked ? 'Needs research' : `+${m.hype} hype · ${left} of ${m.max} left for this game`}>
+                  {m.name} <small>{locked ? 'needs research' : left <= 0 ? 'used up' : `${money(m.cost)} · ${left}/${m.max} left`}</small>
+                </button>
+              )
+            })}
           </div>
         </div>
       </div>
