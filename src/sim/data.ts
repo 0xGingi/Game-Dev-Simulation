@@ -182,7 +182,7 @@ export const RESEARCH: Research[] = [
     rp: 20 + i * 10, cash: 0, minYear: x.year, unlock: { genre: x.id },
   })),
   ...TOPICS.filter(x => !START_TOPICS.includes(x.id)).map((x): Research => ({
-    id: `topic:${x.id}`, name: `${x.name} topic`, desc: `Unlocks the ${x.name} topic.`, rp: 10, cash: 0, unlock: { topic: x.id },
+    id: `topic:${x.id}`, name: `${x.name} topic`, desc: `Unlocks the ${x.name} topic.`, rp: 8, cash: 0, unlock: { topic: x.id },
   })),
   { id: 'size:medium', name: 'Medium games', desc: 'Bigger scope, bigger reach. Needs 2+ developers.', rp: 30, cash: 5e3, unlock: { size: 'medium' } },
   { id: 'size:large', name: 'Large games', desc: 'Needs 3+ developers.', rp: 120, cash: 4e4, requires: 'size:medium', unlock: { size: 'large' } },

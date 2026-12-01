@@ -6,6 +6,7 @@ export interface Step {
   body: string
   tab?: string // tab the step is about (gets a pulsing highlight)
   done?: (s: State, ui: { speed: number; tab: string }) => boolean // auto-advance; manual "Next" when absent
+  optional?: boolean // auto-advances, but also offers "Next" so the player is never stuck
 }
 
 export const STEPS: Step[] = [
@@ -31,8 +32,9 @@ export const STEPS: Step[] = [
   },
   {
     title: 'Research new things', tab: 'Research',
-    body: 'Development earns research points. Spend them in the Research tab on new genres, topics, bigger games and better engines.',
+    body: 'Making games earns research points (RP) — your first game should cover a new topic, which costs 8 RP. Spend them in the Research tab on topics, genres, bigger games and better engines. Staff assigned to Research earn RP much faster.',
     done: s => s.research.length > 0,
+    optional: true,
   },
   {
     title: 'Grow the team', tab: 'Company',

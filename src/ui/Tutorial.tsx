@@ -22,7 +22,7 @@ export function Coach({ s, speed, tab, setTab }: { s: State; speed: number; tab:
       <p>{step.body}</p>
       <div className="row end">
         {step.tab && tab !== step.tab && <button className="ghost" onClick={() => setTab(step.tab!)}>Go to {step.tab}</button>}
-        {!step.done && <button className="primary" onClick={next}>{last ? 'Finish' : 'Next'}</button>}
+        {(!step.done || step.optional) && <button className={step.done ? '' : 'primary'} onClick={next}>{last ? 'Finish' : step.done ? 'Skip for now' : 'Next'}</button>}
       </div>
     </aside>
   )

@@ -207,7 +207,7 @@ function devDayFor(s: State, p: Project) {
     out += mine
     if (!p.contract) p.bugs += mine * 0.22 * bugRate(e) * qa * chaos * (p.crunch ? 1.6 : 1)
   }
-  s.rp += out * 0.1
+  s.rp += out * 0.2 // a first small game earns enough for a topic
   if (p.contract) {
     const c = p.contract
     p.progress = Math.min(1, ...Object.entries(c.req).map(([a, need]) => p.points[a as Area] / (need ?? 1)))

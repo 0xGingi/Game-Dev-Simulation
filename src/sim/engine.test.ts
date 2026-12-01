@@ -280,3 +280,11 @@ test('genre and topic data is consistent', async () => {
   for (const t of TOPICS) for (const id of [...t.good, ...t.bad]) expect({ topic: t.name, id, known: ids.has(id) }).toEqual({ topic: t.name, id, known: true })
   expect(new Set(TOPICS.map(t => t.id)).size).toBe(TOPICS.length)
 })
+
+test('a first small game earns enough RP for the cheapest research', async () => {
+  const { RESEARCH } = await import('./data')
+  const s = E.newGame()
+  ship(s)
+  const cheapest = Math.min(...RESEARCH.filter(r => E.researchAvailable(s, r.id) && r.cash === 0).map(r => r.rp))
+  expect(s.rp).toBeGreaterThanOrEqual(cheapest)
+})
