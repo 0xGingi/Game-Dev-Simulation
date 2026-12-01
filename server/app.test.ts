@@ -34,3 +34,37 @@ test('rejects unknown slots and non-gzip bodies', async () => {
   expect((await fetch(`${base}/saves/9`, { method: 'PUT', headers: { ...auth(), 'X-Save-Meta': meta }, body: blob })).status).toBe(400)
   expect((await fetch(`${base}/saves/0`, { method: 'PUT', headers: { ...auth(), 'X-Save-Meta': meta }, body: '{"day":1}'.repeat(5) })).status).toBe(400)
 })
+
+test('serves the built game with SPA fallback, caching and gzip', async () => {
+  const dir = `${import.meta.dir}/../node_modules/.cache/static-test`
+  await Bun.write(`${dir}/index.html`, '<!doctype html><title>game</title>' + 'x'.repeat(500))
+  await Bun.write(`${dir}/assets/app-abc123.js`, 'console.log(1)')
+  const web = createServer({ dbPath: ':memory:', port: 0, staticDir: dir })
+  try {
+    const root = `http://localhost:${web.port}`
+    const index = await fetch(`${root}/`)
+    expect(await index.text()).toContain('<title>game</title>')
+    expect(index.headers.get('cache-control')).toBe('no-cache')
+    expect(index.headers.get('content-encoding')).toBe('gzip') // fetch decodes it transparently
+    const asset = await fetch(`${root}/assets/app-abc123.js`)
+    expect(asset.headers.get('cache-control')).toContain('immutable')
+    expect(await (await fetch(`${root}/some/deep/link`)).text()).toContain('<title>game</title>')
+    expect(await (await fetch(`${root}/%2e%2e/%2e%2e/package.json`)).text()).not.toContain('"scripts"')
+    expect((await fetch(`${root}/api/nope`)).status).toBe(404) // API paths never fall back to the game
+    expect((await fetch(`${root}/api/health`)).status).toBe(200)
+  } finally {
+    web.stop(true)
+  }
+})
+
+test('rate limit keys on the trusted proxy header only', async () => {
+  const proxied = createServer({ dbPath: ':memory:', port: 0, clientIpHeader: 'fly-client-ip' })
+  try {
+    const hit = (ip: string) => fetch(`http://localhost:${proxied.port}/api/saves`, { headers: { ...auth(), 'Fly-Client-IP': ip, 'X-Forwarded-For': crypto.randomUUID() } })
+    for (let i = 0; i < 120; i++) await hit('1.1.1.1')
+    expect((await hit('1.1.1.1')).status).toBe(429)
+    expect((await hit('2.2.2.2')).status).toBe(200) // a different client is unaffected; X-Forwarded-For is ignored
+  } finally {
+    proxied.stop(true)
+  }
+})

@@ -4,5 +4,6 @@ import { createServer } from './app'
 
 const dbPath = process.env.DB_PATH ?? 'data/saves.db'
 mkdirSync(dirname(dbPath), { recursive: true })
-const server = createServer({ dbPath, port: Number(process.env.PORT ?? 3000) })
-console.log(`cloud save API listening on :${server.port} (db: ${dbPath})`)
+const staticDir = process.env.STATIC_DIR || undefined
+const server = createServer({ dbPath, port: Number(process.env.PORT ?? 3000), staticDir, clientIpHeader: process.env.CLIENT_IP_HEADER || undefined })
+console.log(`listening on :${server.port} (db: ${dbPath}${staticDir ? `, serving ${staticDir}` : ''})`)

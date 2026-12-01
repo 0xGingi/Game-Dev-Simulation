@@ -19,13 +19,21 @@ bun run balance    # bots play 25 years; `bun run balance expert 20 3` for the m
 
 ## Deploy
 
+One image: Bun serves the built game (`STATIC_DIR`) and the cloud-save API, with SQLite at `/data/saves.db`.
+
+**Fly.io** (`fly.toml`): one machine with a 1GB volume. It sleeps when idle and wakes on the next visit.
+
 ```sh
-docker compose up -d --build   # http://localhost:8080
+fly launch --no-deploy --copy-config   # first time: choose a unique app name and region
+fly volumes create saves --size 1      # SQLite lives here, so keep it to one machine
+fly deploy
+fly certs add gamedev.0xgingi.xyz      # then CNAME gamedev → <app>.fly.dev
 ```
 
-- `web` — nginx serving the built game, proxying `/api` to `api`. `server_name` is `gamedev.0xgingi.xyz`.
-- `api` — Bun cloud-save server; saves live in the `saves` volume (`/data/saves.db`).
-- TLS is expected to be terminated in front of the `web` container (reverse proxy / tunnel).
+Fly snapshots volumes daily (5-day retention). The rate limiter trusts `Fly-Client-IP` via `CLIENT_IP_HEADER`.
+
+**Docker Compose** (any VPS): `docker compose up -d --build` serves on http://localhost:8080. Put TLS in front, and
+set `CLIENT_IP_HEADER` if your proxy passes the client IP; otherwise the socket address is used.
 
 ## Saves
 
@@ -43,5 +51,5 @@ docker compose up -d --build   # http://localhost:8080
   - `layout.ts` office floor plan & seating bonuses · `milestones.ts` achievements
   - `engines.ts` engine tech levels, custom engine builds, licensing · `goals.ts` yearly goals & market eras
 - `src/ui/` React panels, the SVG office, tutorial, sounds. `src/store.ts` clock + local saves, `src/cloud.ts` cloud client.
-- `server/` cloud-save API. `scripts/balance.ts` tuning harness.
+- `server/` cloud-save API + static file server. `scripts/balance.ts` tuning harness.
 - Controls: space = pause, 1/2/3 = speed.
