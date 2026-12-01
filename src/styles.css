@@ -428,7 +428,7 @@ section h3 { margin-top: 14px; }
 .project-head { all: unset; box-sizing: border-box; display: flex; gap: 8px; align-items: center; width: 100%; cursor: pointer; margin-bottom: 6px; }
 .project-head:focus-visible { outline: 3px solid var(--gold); }
 .project-head b { font: 400 26px 'Jersey 10', sans-serif; letter-spacing: .5px; }
-.card.project .bar { height: 12px; }
+.card.project > .bar { height: 12px; } /* only the card's own progress bar; meters inside the details keep full height */
 
 /* stage column: monitor + news feed */
 .stage { flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 10px; overflow: hidden; }
