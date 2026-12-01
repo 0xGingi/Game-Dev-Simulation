@@ -203,7 +203,8 @@ export interface Point { x: number; y: number }
 /** Player-arranged office. Reset when moving to a new office. null = default spot. */
 export interface Layout { tier: number; desks: (Point | null)[]; perks: Record<string, Point> }
 
-export interface LogEntry { day: number; text: string; kind: 'info' | 'good' | 'bad' }
+/** `icon` marks celebratory entries (the UI shows it and plays a fanfare). */
+export interface LogEntry { day: number; text: string; kind: 'info' | 'good' | 'bad'; icon?: 'medal' | 'trophy' }
 
 export interface LedgerWeek {
   week: number

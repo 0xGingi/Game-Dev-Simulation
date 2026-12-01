@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { GENRE_BY_ID, TOPIC_BY_ID } from '../sim/data'
 import * as E from '../sim/engine'
-import type { LogEntry } from '../sim/types'
+import type { LogEntry, State } from '../sim/types'
 import { act, listSlots, loadSlot, restart, setSpeed, useGame } from '../store'
 import { Score, money } from './bits'
 import { CatalogPanel } from './CatalogPanel'
@@ -17,10 +17,50 @@ import { Confetti } from './Confetti'
 import { CloudLoader } from './CloudPanel'
 import { isMuted, setMuted, sfx } from './sound'
 import { Coach, tutorialTab } from './Tutorial'
+import { Icon, type IconName } from './icons'
 
 const TABS = ['Project', 'Catalog', 'Live Ops', 'Staff', 'Research', 'Market', 'Hardware', 'Timeline', 'Company', 'News', 'Help'] as const
 type Tab = (typeof TABS)[number]
 const OUTLETS = ['Pixel Weekly', 'Respawn Review', 'The Joystick Journal', 'Save Point']
+const TAB_ICON: Record<Tab, IconName> = {
+  Project: 'pencil', Catalog: 'box', 'Live Ops': 'globe', Staff: 'person', Research: 'flask', Market: 'chart',
+  Hardware: 'tv', Timeline: 'calendar', Company: 'coin', News: 'news', Help: 'question',
+}
+
+/** Latest studio news under the monitor, so the log is visible without switching tabs. */
+function Feed({ s, onAll }: { s: State; onAll: () => void }) {
+  const items = s.log.slice(-12).reverse()
+  return (
+    <section className="feed" aria-label="Studio news">
+      <div className="feed-head">
+        <h3>Studio news</h3>
+        <button className="small" onClick={onAll}>All news</button>
+      </div>
+      <ul>
+        {items.map((l, i) => (
+          <li key={`${l.day}-${i}`} className={l.kind}>
+            {l.icon ? <Icon name={l.icon} size={16} /> : <span className="feed-dot" aria-hidden="true" />}
+            <span className="feed-text">{l.text}</span>
+            <small>{E.dateLabel(s, Math.floor(l.day / 7))}</small>
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}
+
+/** One cell of the status display: icon, plain label, big value. */
+function Readout({ icon, label, value, warn, note }: { icon: IconName; label: string; value: string; warn?: boolean; note?: React.ReactNode }) {
+  return (
+    <div className={`readout ${warn ? 'warn' : ''}`} title={`${label}: ${value}`}>
+      <Icon name={icon} size={24} />
+      <span className="readout-text">
+        <small>{label}{note && <> {note}</>}</small>
+        <b>{value}</b>
+      </span>
+    </div>
+  )
+}
 
 function Toasts({ log, celebrate }: { log: LogEntry[]; celebrate: () => void }) {
   const last = useRef(log.at(-1))
@@ -32,14 +72,14 @@ function Toasts({ log, celebrate }: { log: LogEntry[]; celebrate: () => void }) 
     const fresh = log.slice((last.current ? log.lastIndexOf(last.current) : -1) + 1).slice(-3)
     last.current = newest
     const items = fresh.map(l => ({ ...l, key: Math.random() }))
-    const big = fresh.find(l => l.text.startsWith('🏅') || (l.kind === 'good' && /award|Game of the Year/.test(l.text)))
+    const big = fresh.find(l => l.icon)
     if (big) { sfx.award(); celebrate() }
     else if (fresh.some(l => l.kind === 'bad')) sfx.bad()
     else if (fresh.some(l => l.kind === 'good')) sfx.good()
     setToasts(t => [...t, ...items].slice(-4))
     setTimeout(() => setToasts(t => t.filter(x => !items.includes(x))), 6000)
   }, [newest, log])
-  return <div className="toasts" aria-live="polite">{toasts.map(t => <div key={t.key} className={`toast ${t.kind} ${t.text.startsWith('🏅') ? 'milestone' : ''}`}>{t.text}</div>)}</div>
+  return <div className="toasts" aria-live="polite">{toasts.map(t => <div key={t.key} className={`toast ${t.kind} ${t.icon ? 'milestone' : ''}`}>{t.icon && <Icon name={t.icon} size={20} />}{t.text}</div>)}</div>
 }
 
 function Welcome() {
@@ -50,7 +90,7 @@ function Welcome() {
     <div className="modal-bg">
       <form className="modal" onSubmit={e => { e.preventDefault(); restart(name.trim() || 'Pixel Forge', tutorial) }}>
         <small className="muted eyebrow">Game Dev Simulation</small>
-        <h1>🎮 Found your studio</h1>
+        <h1><Icon name="gamepad" size={30} /> Found your studio</h1>
         <p>Start in a garage with $50K and a dream. Make games, hire a team, research new tech — and maybe run an MMO empire one day.</p>
         <ul className="muted">
           <li>Your games keep selling for years: the better the game, the longer its tail.</li>
@@ -84,6 +124,9 @@ export function App() {
   const review = s.lastReview !== null ? s.games.find(g => g.id === s.lastReview) : null
   const celebrate = () => { setParty(Date.now()); setTimeout(() => setParty(0), 3500) }
   const lastWeek = s.ledger.at(-1)
+  const weekOfYear = E.week(s) % E.WEEKS_PER_YEAR
+  const month = Math.floor(weekOfYear / (E.WEEKS_PER_YEAR / 12)) + 1
+  const weekOfMonth = (weekOfYear % 4) + 1
   const net = lastWeek ? lastWeek.income - lastWeek.expenses : 0
   const pulse = tutorialTab(s)
 
@@ -114,39 +157,58 @@ export function App() {
   return (
     <div className="app">
       <header className="topbar">
-        <div className="brand">🎮 {s.company}</div>
-        <div className="kpis">
-          <span title="Date">📅 {E.dateLabel(s)}</span>
-          <span className={s.cash < 0 ? 'neg' : ''} title="Cash">💰 {money(s.cash)}{lastWeek && <small className={`net ${net >= 0 ? 'up' : 'down'}`} title="Last week's net">{net >= 0 ? '▲' : '▼'} {money(Math.abs(net))}</small>}</span>
-          <span title="Fans">❤️ {s.fans.toLocaleString()}</span>
-          <span title="Research points">🔬 {Math.floor(s.rp)}</span>
-          <span title="Reputation (recent review average)">⭐ {E.reputation(s).toFixed(1)}</span>
-          <span className="trend" title="Current market trend">🔥 {GENRE_BY_ID[s.trend.genre].name} / {TOPIC_BY_ID[s.trend.topic].name}</span>
+        <div className="studio" title="Game Dev Simulation">
+          <Icon name="gamepad" size={30} />
+          <span><b>{s.company}</b><small>Game Dev Simulation</small></span>
         </div>
-        <div className="speed" role="group" aria-label="Game speed">
-          {['⏸', '▶', '⏩', '⏭'].map((icon, i) => (
-            <button key={i} className={speed === i ? 'on' : ''} onClick={() => { sfx.click(); setSpeed(i) }} title={['Pause (space)', 'Normal (1)', 'Fast (2)', 'Fastest (3)'][i]}>{icon}</button>
+        <div className="status" role="group" aria-label="Studio status">
+          <Readout icon="calendar" label={`Month ${month} · Week ${weekOfMonth}`} value={`Year ${E.year(s)}`} />
+          <Readout icon="coin" label="Cash" value={money(s.cash)} warn={s.cash < 0}
+            note={lastWeek && <span className={`net ${net >= 0 ? 'up' : 'down'}`} title="Last week's net"><Icon name={net >= 0 ? 'up' : 'down'} size={9} />{money(Math.abs(net))}/wk</span>} />
+          <Readout icon="heart" label="Fans" value={s.fans.toLocaleString()} />
+          <Readout icon="flask" label="Research" value={`${Math.floor(s.rp)} RP`} />
+          <Readout icon="star" label="Reputation" value={E.reputation(s).toFixed(1)} />
+          <Readout icon="fire" label="Hot genre" value={GENRE_BY_ID[s.trend.genre].name} />
+          <Readout icon="sparkle" label="Hot topic" value={TOPIC_BY_ID[s.trend.topic].name} />
+        </div>
+        <div className="keypad" role="group" aria-label="Game speed">
+          {(['pause', 'play', 'fast', 'fastest'] as const).map((icon, i) => (
+            <button key={i} className={speed === i ? 'on' : ''} onClick={() => { sfx.click(); setSpeed(i) }} title={['Pause (space)', 'Normal (1)', 'Fast (2)', 'Fastest (3)'][i]} aria-pressed={speed === i}>
+              <Icon name={icon} size={18} label={['Pause', 'Play', 'Fast', 'Fastest'][i]} />
+            </button>
           ))}
-          <button onClick={() => { setMuted(!muted); setMutedUi(!muted); if (muted) sfx.click() }} title={muted ? 'Unmute' : 'Mute'} aria-label={muted ? 'Unmute sound' : 'Mute sound'}>{muted ? '🔇' : '🔊'}</button>
+          <span className="keypad-gap" aria-hidden="true" />
+          <button onClick={() => { setMuted(!muted); setMutedUi(!muted); if (muted) sfx.click() }} title={muted ? 'Unmute' : 'Mute'} aria-label={muted ? 'Unmute sound' : 'Mute sound'}><Icon name={muted ? 'mute' : 'speaker'} size={18} /></button>
         </div>
       </header>
 
       <main className="layout">
         <section className="stage">
-          <Office s={s} onSelect={selectEmp} editing={arranging} />
-          <div className="stage-tools">
-            <button className={arranging ? 'primary' : ''} onClick={() => setArranging(a => !a)}>{arranging ? '✓ Done arranging' : '✏️ Arrange office'}</button>
-            {arranging && <button className="ghost" onClick={() => act(E.resetLayout)}>Reset layout</button>}
+          <div className="monitor">
+            <div className="screen">
+              <Office s={s} onSelect={selectEmp} editing={arranging} />
+              {arranging && <div className="arrange-hint">Drag desks and perks. Teammates seated together work up to 8% faster, and each perk within reach adds 4% (max 12%).</div>}
+              {lastWeek && speed > 0 && net !== 0 && <div key={lastWeek.week} className={`cash-float ${net > 0 ? 'up' : 'down'}`}>{net > 0 ? '+' : '-'}{money(Math.abs(net))}</div>}
+              {speed === 0 && !review && !s.event && !arranging && <div className="paused">Paused — press <Icon name="play" size={12} /> or space</div>}
+            </div>
+            <div className="monitor-chin">
+              <span className={`power-led ${speed > 0 ? 'on' : ''}`} aria-hidden="true" />
+              <span className="model">{s.employees.length} staff · {s.projects.length} project{s.projects.length === 1 ? '' : 's'}</span>
+              <div className="stage-tools">
+                <button className={arranging ? 'primary' : ''} onClick={() => setArranging(a => !a)}>{arranging ? <><Icon name="check" size={14} /> Done arranging</> : <><Icon name="pencil" /> Arrange office</>}</button>
+                {arranging && <button className="ghost" onClick={() => act(E.resetLayout)}>Reset layout</button>}
+              </div>
+            </div>
           </div>
-          {arranging && <div className="arrange-hint">Drag desks and perks. Teammates seated together work up to 8% faster, and each perk within reach adds 4% (max 12%).</div>}
-          {lastWeek && speed > 0 && net !== 0 && <div key={lastWeek.week} className={`cash-float ${net > 0 ? 'up' : 'down'}`}>{net > 0 ? '+' : '-'}{money(Math.abs(net))}</div>}
-          {speed === 0 && !review && !s.event && !arranging && <div className="paused">Paused — press ▶ or space</div>}
+          <Feed s={s} onAll={() => setTab('News')} />
         </section>
         <section className="panel">
-          <nav className="tabs">
+          <nav className="tabs" aria-label="Sections">
             {TABS.filter(t => t !== 'Hardware' || E.year(s) >= 12 || s.consoles.length > 0).map(t => (
-              <button key={t} className={`${tab === t ? 'on' : ''} ${pulse === t && tab !== t ? 'pulse' : ''}`} onClick={() => setTab(t)}>
-                {t}{t === 'Live Ops' && liveCount > 0 ? ` (${liveCount})` : ''}{t === 'Project' && s.projects.some(p => p.phase === 'polish' && !p.contract) ? ' ✅' : ''}
+              <button key={t} className={`${tab === t ? 'on' : ''} ${pulse === t && tab !== t ? 'pulse' : ''}`} onClick={() => setTab(t)} aria-current={tab === t ? 'page' : undefined}>
+                <Icon name={TAB_ICON[t]} size={24} />
+                <span>{t}{t === 'Live Ops' && liveCount > 0 ? ` (${liveCount})` : ''}</span>
+                {t === 'Project' && s.projects.some(p => p.phase === 'polish' && !p.contract) && <Icon name="badgeCheck" size={12} label="Ready to release" className="tab-badge" />}
               </button>
             ))}
           </nav>
@@ -204,7 +266,7 @@ export function App() {
       {s.gameOver && (
         <div className="modal-bg">
           <div className="modal">
-            <h1>💸 Bankrupt</h1>
+            <h1><Icon name="coin" size={30} /> Bankrupt</h1>
             <p>{s.company} ran out of money in {E.dateLabel(s)} after releasing {s.games.length} games.</p>
             <button className="primary big" onClick={() => restart(s.company)}>Try again</button>
           </div>

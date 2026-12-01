@@ -31,8 +31,8 @@ export function pushCapped(arr: number[], v: number) {
   if (arr.length > HISTORY_WEEKS) arr.splice(0, arr.length - HISTORY_WEEKS)
 }
 
-export function log(s: State, text: string, kind: 'info' | 'good' | 'bad' = 'info') {
-  s.log.push({ day: s.day, text, kind })
+export function log(s: State, text: string, kind: 'info' | 'good' | 'bad' = 'info', icon?: 'medal' | 'trophy') {
+  s.log.push(icon ? { day: s.day, text, kind, icon } : { day: s.day, text, kind })
   if (s.log.length > 150) s.log.shift()
 }
 

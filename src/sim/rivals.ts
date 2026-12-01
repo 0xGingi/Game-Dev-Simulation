@@ -133,6 +133,6 @@ export function yearEndAwards(s: State) {
     if (big) for (const e of s.employees) e.morale = Math.min(100, e.morale + 15)
   }
   const mine = won.filter(a => a.mine)
-  log(s, `Year ${y} awards: Game of the Year goes to "${goty.name}" by ${goty.studio}.${mine.length ? ` You won ${mine.length} award${mine.length > 1 ? 's' : ''}!` : ''}`, mine.length ? 'good' : 'info')
+  log(s, `Year ${y} awards: Game of the Year goes to "${goty.name}" by ${goty.studio}.${mine.length ? ` You won ${mine.length} award${mine.length > 1 ? 's' : ''}!` : ''}`, mine.length ? 'good' : 'info', mine.length ? 'trophy' : undefined)
   if (mine.length) s.pause = true
 }

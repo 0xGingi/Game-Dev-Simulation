@@ -3,6 +3,7 @@ import * as C from '../cloud'
 import type { State } from '../sim/types'
 import { importSave } from '../store'
 import { money } from './bits'
+import { Icon } from './icons'
 
 const SLOT_NAME: Record<C.CloudSlot, string> = { auto: 'Auto-sync', 0: 'Cloud 1', 1: 'Cloud 2', 2: 'Cloud 3' }
 const ago = (t: number) => { const m = Math.round((Date.now() - t) / 60000); return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} d ago` }
@@ -45,7 +46,7 @@ export function CloudPanel({ s }: { s: State }) {
 
   if (!key) return (
     <div className="card">
-      <b>☁️ Cloud sync</b>
+      <b><Icon name="cloud" /> Cloud sync</b>
       <p className="muted">Keep your studio safe and play on any device. No account needed: you get a secret sync key — enter it on another device to link them. Anyone with the key can read and overwrite your cloud saves, so keep it private.</p>
       <div className="row wrap">
         <button className="primary" onClick={() => { setKey(C.createKey()); C.setAutoSync(true); setAuto(true) }}>Turn on cloud sync</button>
@@ -57,7 +58,7 @@ export function CloudPanel({ s }: { s: State }) {
   return (
     <div className="card">
       <div className="row between">
-        <b>☁️ Cloud sync</b>
+        <b><Icon name="cloud" /> Cloud sync</b>
         <button className="ghost small" onClick={refresh}>Refresh</button>
       </div>
       <div className="row wrap">
@@ -69,7 +70,7 @@ export function CloudPanel({ s }: { s: State }) {
       <label className="toggle">
         <input type="checkbox" checked={auto} onChange={e => { C.setAutoSync(e.target.checked); setAuto(e.target.checked) }} />
         Auto-sync this game <small className="muted">uploads to the Auto-sync slot at most once a minute while playing
-          {st.lastSync ? ` · last ${ago(st.lastSync)}` : ''}{st.error ? ` · ⚠ ${st.error}` : ''}</small>
+          {st.lastSync ? ` · last ${ago(st.lastSync)}` : ''}</small>{st.error && <small className="error"> <Icon name="warning" size={14} /> {st.error}</small>}
       </label>
       {error && <p className="error">{error}</p>}
       <div className="research-grid">
@@ -103,7 +104,7 @@ export function CloudLoader() {
   const [open, setOpen] = useState(false)
   const [msg, setMsg] = useState<string | null>(null)
   const { saves, error } = useCloudSaves(open ? key : null)
-  if (!open) return <button type="button" className="ghost" onClick={() => setOpen(true)}>☁️ Continue from the cloud</button>
+  if (!open) return <button type="button" className="ghost" onClick={() => setOpen(true)}><Icon name="cloud" /> Continue from the cloud</button>
   return (
     <div className="card">
       {!key ? <LinkKey onLinked={setKey} /> : (

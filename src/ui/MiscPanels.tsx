@@ -6,6 +6,7 @@ import * as E from '../sim/engine'
 import type { State } from '../sim/types'
 import { act, deleteSlot, exportSave, importSave, listSlots, loadSlot, restart, save, saveSlot } from '../store'
 import { Bar, Spark, Stat, money } from './bits'
+import { Icon } from './icons'
 
 const GROUPS: [string, (id: string) => boolean][] = [
   ['Production', id => id.startsWith('size:') || id === 'qa' || id === 'analytics'],
@@ -100,9 +101,9 @@ function SaveTools({ s }: { s: State }) {
       ))}
     </div>
     <div className="row wrap">
-      <button onClick={save}>💾 Save now</button>
-      <button onClick={download}>⬇️ Export save</button>
-      <button onClick={() => file.current?.click()}>⬆️ Import save</button>
+      <button onClick={save}><Icon name="floppy" /> Save now</button>
+      <button onClick={download}><Icon name="download" size={14} /> Export save</button>
+      <button onClick={() => file.current?.click()}><Icon name="upload" size={14} /> Import save</button>
       <input ref={file} type="file" accept="application/json,.json" hidden onChange={e => upload(e.target.files?.[0])} />
       <button className="danger ghost" onClick={() => { const n = confirm('Start over? Your current save will be lost.') && prompt('Company name', s.company); if (n) restart(n) }}>New game</button>
       {msg && <span className="muted">{msg}</span>}
@@ -147,7 +148,7 @@ export function CompanyPanel({ s }: { s: State }) {
       <div className="milestones">
         {MILESTONES.map(m => (
           <div key={m.id} className={`milestone ${s.milestones.includes(m.id) ? 'done' : ''}`} title={m.desc}>
-            <span>{s.milestones.includes(m.id) ? '🏅' : '🔒'}</span><b>{m.name}</b><small>{m.desc}</small>
+            <span><Icon name={s.milestones.includes(m.id) ? 'medal' : 'lock'} size={24} /></span><b>{m.name}</b><small>{m.desc}</small>
           </div>
         ))}
       </div>
@@ -257,7 +258,7 @@ export function HelpPanel() {
       <h3>Money</h3>
       <p>Contract work pays the bills early on. Publishers give advances but take a cut forever. Bank loans can bridge a gap. Twelve weeks in the red means bankruptcy.</p>
       <h3>Shortcuts</h3>
-      <p><kbd>Space</kbd> pause/resume · <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> game speed · 🔊 in the top bar toggles sound</p>
+      <p><kbd>Space</kbd> pause/resume · <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> game speed · the <Icon name="speaker" size={14} /> button in the top bar toggles sound</p>
     </div>
   )
 }

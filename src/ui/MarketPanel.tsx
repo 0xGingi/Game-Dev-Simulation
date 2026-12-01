@@ -3,6 +3,7 @@ import * as E from '../sim/engine'
 import type { State } from '../sim/types'
 import { act } from '../store'
 import { Bar, Score, money, num } from './bits'
+import { Icon } from './icons'
 
 export function MarketPanel({ s }: { s: State }) {
   const w = E.week(s)
@@ -30,7 +31,7 @@ export function MarketPanel({ s }: { s: State }) {
       <h2>Where rivals publish <small className="muted">releases in the last 2 years</small></h2>
       {support.length ? support.map(([id, n]) => {
         const own = s.consoles.some(c => c.id === id)
-        return <div key={id} className="mini-row wide"><span>{own ? '⭐ ' : ''}{E.platformById(s, id)?.name ?? id}</span><Bar value={n} max={maxSupport} color={E.platformById(s, id)?.color ?? 'var(--accent)'} label={`${n} games`} /></div>
+        return <div key={id} className="mini-row wide"><span>{own && <Icon name="star" size={14} label="Your console" />} {E.platformById(s, id)?.name ?? id}</span><Bar value={n} max={maxSupport} color={E.platformById(s, id)?.color ?? 'var(--accent)'} label={`${n} games`} /></div>
       }) : <p className="muted">No rival releases yet.</p>}
 
       <h2>Coming soon</h2>
@@ -86,7 +87,7 @@ export function MarketPanel({ s }: { s: State }) {
           <b>Year {y}</b>
           <ul className="awards">
             {s.awards.filter(a => a.year === y).map((a, i) => (
-              <li key={i} className={a.mine ? 'mine' : ''}>🏆 <b>{a.title}</b>: {a.game} <span className="muted">({a.studio})</span></li>
+              <li key={i} className={a.mine ? 'mine' : ''}><Icon name="trophy" size={14} /> <b>{a.title}</b>: {a.game} <span className="muted">({a.studio})</span></li>
             ))}
           </ul>
         </div>

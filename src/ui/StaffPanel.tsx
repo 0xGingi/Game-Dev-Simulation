@@ -4,6 +4,7 @@ import * as E from '../sim/engine'
 import type { Assignment, Employee, State } from '../sim/types'
 import { act } from '../store'
 import { Bar, money } from './bits'
+import { Icon } from './icons'
 
 const SKILLS: Skill[] = ['design', 'tech', 'art']
 const SKILL_COLOR: Record<Skill, string> = { design: '#ff8a65', tech: '#4fc3f7', art: '#ba68c8' }
@@ -58,9 +59,9 @@ function EmployeeRow({ s, e, selected }: { s: State; e: Employee; selected: bool
         </div>
       </div>
       <div className="row wrap actions">
-        <button disabled={!!e.away} onClick={() => act(st => E.vacation(st, e.id))}>🏖️ Vacation</button>
+        <button disabled={!!e.away} onClick={() => act(st => E.vacation(st, e.id))}><Icon name="beach" /> Vacation</button>
         <select value={skill} onChange={ev => setSkill(ev.target.value as Skill)} aria-label="Training skill">{SKILLS.map(k => <option key={k}>{k}</option>)}</select>
-        <button disabled={!!e.away || s.cash < E.trainCost(s, e, skill)} onClick={() => act(st => E.train(st, e.id, skill))}>📚 Train <small>{money(E.trainCost(s, e, skill))}</small></button>
+        <button disabled={!!e.away || s.cash < E.trainCost(s, e, skill)} onClick={() => act(st => E.train(st, e.id, skill))}><Icon name="book" /> Train <small>{money(E.trainCost(s, e, skill))}</small></button>
         {!e.founder && <>
           <button onClick={() => act(st => E.setSalary(st, e.id, e.salary * 1.1))}>Raise +10%</button>
           <button className="danger ghost" onClick={() => confirm(`Fire ${e.name}? Severance is 4 weeks of salary.`) && act(st => E.fire(st, e.id))}>Fire</button>
@@ -79,12 +80,12 @@ export function StaffPanel({ s, selected }: { s: State; selected: number | null 
     <div>
       <h2>Team <small className="muted">{s.employees.length}/{cap} desks · payroll {money(payroll)}/wk</small></h2>
       <div className="chips small">
-        <span className="chip">💡 Projects {count(a => a.startsWith('dev:'))}</span>
-        <span className="chip">🔬 Research {count(a => a === 'research')}</span>
-        <span className="chip">💼 Contract {count(a => a === 'contract')}</span>
-        <span className="chip">🌐 Live ops {count(a => a.startsWith('live:'))}</span>
-        <span className="chip">🧰 Support {count(a => a.startsWith('support:'))}</span>
-        <span className="chip">💤 Idle {count(a => a === 'idle')}</span>
+        <span className="chip"><Icon name="idea" size={14} /> Projects {count(a => a.startsWith('dev:'))}</span>
+        <span className="chip"><Icon name="flask" size={14} /> Research {count(a => a === 'research')}</span>
+        <span className="chip"><Icon name="briefcase" size={14} /> Contract {count(a => a === 'contract')}</span>
+        <span className="chip"><Icon name="globe" size={14} /> Live ops {count(a => a.startsWith('live:'))}</span>
+        <span className="chip"><Icon name="toolbox" size={14} /> Support {count(a => a.startsWith('support:'))}</span>
+        <span className="chip"><Icon name="sleep" size={14} /> Idle {count(a => a === 'idle')}</span>
       </div>
       {s.employees.map(e => <EmployeeRow key={e.id} s={s} e={e} selected={selected === e.id} />)}
       <h2>Job applicants <small className="muted">new applicants monthly · better reputation attracts better talent</small></h2>

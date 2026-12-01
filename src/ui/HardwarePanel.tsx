@@ -4,6 +4,7 @@ import * as E from '../sim/engine'
 import type { Console, State } from '../sim/types'
 import { act } from '../store'
 import { Spark, Stat, money, num } from './bits'
+import { Icon } from './icons'
 
 const TIERS = Object.keys(CONSOLE_TIERS) as E.Tier[]
 
@@ -80,7 +81,7 @@ function ConsoleCard({ s, c }: { s: State; c: Console }) {
         <div className="row wrap actions">
           <label className="inline">Price $<input type="number" min={49} max={1999} value={c.price} onChange={e => act(st => E.setConsolePrice(st, c.id, +e.target.value))} /></label>
           <span className="muted">unit cost {money(c.unitCost)} · hype {Math.round(c.hype)}</span>
-          <button disabled={s.cash < E.consoleAdCost(s)} onClick={() => act(st => E.advertiseConsole(st, c.id))}>📺 Ad blitz <small>{money(E.consoleAdCost(s))}</small></button>
+          <button disabled={s.cash < E.consoleAdCost(s)} onClick={() => act(st => E.advertiseConsole(st, c.id))}><Icon name="tv" /> Ad blitz <small>{money(E.consoleAdCost(s))}</small></button>
           {w >= c.launchWeek && <button className="danger ghost" onClick={() => confirm(`Discontinue the ${c.name}?`) && act(st => E.retireConsole(st, c.id))}>Discontinue</button>}
         </div>
       )}

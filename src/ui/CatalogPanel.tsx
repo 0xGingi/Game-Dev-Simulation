@@ -6,6 +6,7 @@ import { act } from '../store'
 import { Bar, Score, Spark, Stat, money, num, pct } from './bits'
 import { EsportsBox } from './EsportsBox'
 import type { Preset } from './ProjectPanel'
+import { Icon } from './icons'
 
 function GameCard({ s, g, onPlan }: { s: State; g: Game; onPlan: (p: Preset) => void }) {
   const ports = E.availablePlatforms(s).filter(p => !g.platforms.some(x => x.id === p.id))
@@ -24,9 +25,9 @@ function GameCard({ s, g, onPlan }: { s: State; g: Game; onPlan: (p: Preset) => 
           <div className="chips small">
             {g.platforms.map(p => { const pl = E.platformById(s, p.id); return <span key={p.id} className="chip on" style={{ '--c': pl.color } as React.CSSProperties}>{pl.name}</span> })}
             {g.pubName && <span className="chip">{g.pubName} · {pct(g.pubCut)}</span>}
-            {g.modTools && <span className="chip on">🔧 Mod tools</span>}
+            {g.modTools && <span className="chip on"><Icon name="wrench" size={14} /> Mod tools</span>}
             {g.dlc.count > 0 && <span className="chip on">{g.dlc.count} DLC</span>}
-            {g.awards.map(a => <span key={a} className="chip on award">🏆 {a}</span>)}
+            {g.awards.map(a => <span key={a} className="chip on award"><Icon name="trophy" size={14} /> {a}</span>)}
           </div>
         </div>
         <div className="scores">
@@ -45,10 +46,10 @@ function GameCard({ s, g, onPlan }: { s: State; g: Game; onPlan: (p: Preset) => 
         {!g.mmo && <>
           <label className="inline">Price $<input type="number" min={1} max={200} value={g.price} onChange={e => act(st => E.setPrice(st, g.id, +e.target.value))} /></label>
           <button disabled={g.discountCooldown > 0} onClick={() => act(st => E.discount(st, g.id))}>
-            {g.discountWeeks > 0 ? '🏷️ On sale!' : g.discountCooldown > 0 ? `Sale cooldown ${g.discountCooldown}w` : '🏷️ 50% off sale'}
+            <Icon name="tag" /> {g.discountWeeks > 0 ? 'On sale!' : g.discountCooldown > 0 ? `Sale cooldown ${g.discountCooldown}w` : '50% off sale'}
           </button>
           <button disabled={g.bugs < 1 || s.cash < E.patchCost(g)} onClick={() => act(st => E.patch(st, g.id))} title="Fixes 60% of remaining bugs, lifts player sentiment">
-            🩹 Patch ({Math.round(g.bugs)} bugs) <small>{money(E.patchCost(g))}</small>
+            <Icon name="bandage" /> Patch ({Math.round(g.bugs)} bugs) <small>{money(E.patchCost(g))}</small>
           </button>
           {ports.length > 0 && (
             <select value="" onChange={e => e.target.value && act(st => E.port(st, g.id, e.target.value))}>
@@ -57,8 +58,8 @@ function GameCard({ s, g, onPlan }: { s: State; g: Game; onPlan: (p: Preset) => 
             </select>
           )}
         </>}
-        <button onClick={() => onPlan({ kind: 'sequel', ref: g.id })} disabled={full} title={full ? 'All project slots are busy' : ''}>➡️ Make a sequel</button>
-        {E.canRemaster(s, g) && <button onClick={() => onPlan({ kind: 'remaster', ref: g.id })} disabled={full}>✨ Remaster</button>}
+        <button onClick={() => onPlan({ kind: 'sequel', ref: g.id })} disabled={full} title={full ? 'All project slots are busy' : ''}><Icon name="sequel" /> Make a sequel</button>
+        {E.canRemaster(s, g) && <button onClick={() => onPlan({ kind: 'remaster', ref: g.id })} disabled={full}><Icon name="sparkle" /> Remaster</button>}
       </div>
       {!g.mmo && <EsportsBox s={s} g={g} />}
       {!g.mmo && (
@@ -66,7 +67,7 @@ function GameCard({ s, g, onPlan }: { s: State; g: Game; onPlan: (p: Preset) => 
           <div className="row between">
             <b>Post-launch support</b>
             <button disabled={g.dlc.active || g.dlc.count >= E.MAX_DLC || s.cash < E.dlcCost(s, g)} onClick={() => act(st => E.startDlc(st, g.id))}>
-              📦 {g.dlc.count >= E.MAX_DLC ? 'DLC maxed' : `Plan DLC ${g.dlc.count + 1}`} <small>{money(E.dlcCost(s, g))}</small>
+              <Icon name="box" /> {g.dlc.count >= E.MAX_DLC ? 'DLC maxed' : `Plan DLC ${g.dlc.count + 1}`} <small>{money(E.dlcCost(s, g))}</small>
             </button>
           </div>
           {g.dlc.active && <div className="mini-row"><span>DLC {g.dlc.count + 1}</span><Bar value={g.dlc.progress} max={g.dlc.need} color="var(--hype)" label={`${Math.round(g.dlc.progress)}/${g.dlc.need}`} /></div>}

@@ -4,6 +4,7 @@ import * as E from '../sim/engine'
 import type { Game, State } from '../sim/types'
 import { act } from '../store'
 import { Bar, Spark, Stat, money, num, pct } from './bits'
+import { Icon } from './icons'
 
 const MODEL = { sub: 'Subscription', f2p: 'Free-to-play', b2p: 'Buy-to-play' }
 
@@ -102,11 +103,11 @@ function MmoCard({ s, g }: { s: State; g: Game }) {
       {!team.length && <p className="error">No live team: content will go stale and players will leave.</p>}
 
       <div className="row wrap actions">
-        <button disabled={!!m.expansion || s.cash < E.expansionCost(s)} onClick={() => act(st => E.startExpansion(st, g.id))}>📦 Start expansion <small>{money(E.expansionCost(s))}</small></button>
+        <button disabled={!!m.expansion || s.cash < E.expansionCost(s)} onClick={() => act(st => E.startExpansion(st, g.id))}><Icon name="box" /> Start expansion <small>{money(E.expansionCost(s))}</small></button>
         <button disabled={m.eventCooldown > 0 || s.cash < E.eventCost(g)} onClick={() => act(st => E.runEvent(st, g.id))}>
-          🎉 {m.eventCooldown > 0 ? `Event cooldown ${m.eventCooldown}w` : 'Run in-game event'} <small>{money(E.eventCost(g))}</small>
+          <Icon name="party" /> {m.eventCooldown > 0 ? `Event cooldown ${m.eventCooldown}w` : 'Run in-game event'} <small>{money(E.eventCost(g))}</small>
         </button>
-        {m.model !== 'f2p' && <button onClick={() => confirm('Convert to free-to-play? This cannot be undone.') && act(st => E.goFreeToPlay(st, g.id))}>🆓 Go free-to-play</button>}
+        {m.model !== 'f2p' && <button onClick={() => confirm('Convert to free-to-play? This cannot be undone.') && act(st => E.goFreeToPlay(st, g.id))}><Icon name="gift" /> Go free-to-play</button>}
         <button className="danger ghost" onClick={() => confirm(`Shut down "${g.name}" forever?`) && act(st => E.sunset(st, g.id))}>Sunset servers</button>
       </div>
     </div>

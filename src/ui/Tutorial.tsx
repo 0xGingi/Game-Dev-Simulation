@@ -16,14 +16,14 @@ export const STEPS: Step[] = [
     body: 'In the Project tab, pick a topic and genre that belong together — Fantasy + Adventure, Pirates + Action, Detective + Puzzle — keep PC as the platform, and press Start development.',
     done: s => s.projects.length > 0 || s.games.length > 0,
   },
-  { title: 'Start the clock', body: 'Press ▶ in the top bar (or Space). Time only moves while the game is running; 1, 2 and 3 change the speed.', done: (_s, ui) => ui.speed > 0 },
+  { title: 'Start the clock', body: 'Press the Play button in the top bar (or Space). Time only moves while the game is running; 1, 2 and 3 change the speed.', done: (_s, ui) => ui.speed > 0 },
   {
     title: 'Focus matters', tab: 'Project',
     body: 'Every genre wants a different mix of Gameplay, Story, World, Graphics, Audio and Tech. Adventure loves story; Puzzle is all gameplay. You can move the focus sliders while developing.',
   },
   {
     title: 'Polish, then release', tab: 'Project',
-    body: 'When content is complete the game pauses itself. Polishing removes bugs, which drag reviews down. Hit 🚀 Release when you are happy.',
+    body: 'When content is complete the game pauses itself. Polishing removes bugs, which drag reviews down. Hit Release when you are happy.',
     done: s => s.games.length > 0,
   },
   {

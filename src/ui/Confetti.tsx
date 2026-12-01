@@ -17,7 +17,7 @@ export function Confetti({ pieces = 70 }: { pieces?: number }) {
     <div className="confetti" aria-hidden="true">
       {bits.map((b, i) => (
         <span key={i} style={{
-          left: `${b.left}%`, width: b.w, height: b.w * 0.45, background: b.color, animationDelay: `${b.delay}s`, animationDuration: `${b.dur}s`,
+          left: `${b.left}%`, width: Math.round(b.w), height: Math.round(b.w), background: b.color, animationDelay: `${b.delay}s`, animationDuration: `${b.dur}s`,
           '--rot': `${b.rot}deg`, '--drift': `${b.drift}px`,
         } as React.CSSProperties} />
       ))}

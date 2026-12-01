@@ -4,6 +4,7 @@ import * as E from '../sim/engine'
 import type { ContractOffer, Employee, MmoModel, Project, State } from '../sim/types'
 import { act } from '../store'
 import { Bar, money, num, pct } from './bits'
+import { Icon } from './icons'
 
 export interface Preset { kind: 'sequel' | 'remaster'; ref: number }
 
@@ -113,7 +114,7 @@ function Planner({ s, preset, clearPreset, onDone }: { s: State; preset: Preset 
         <h2>{preset?.kind === 'sequel' ? 'Plan a sequel' : preset?.kind === 'remaster' ? 'Plan a remaster' : 'Plan a new game'}</h2>
         <div className="row">
           {preset && <button className="ghost" onClick={clearPreset}>New game instead</button>}
-          <button className="ghost" onClick={() => { clearPreset(); onDone() }}>✕ Close</button>
+          <button className="ghost" onClick={() => { clearPreset(); onDone() }}><Icon name="close" size={14} /> Close</button>
         </div>
       </div>
       {ref && (
@@ -125,17 +126,17 @@ function Planner({ s, preset, clearPreset, onDone }: { s: State; preset: Preset 
       )}
       <div className="row">
         <label className="grow">Title<input value={name} onChange={e => setName(e.target.value)} maxLength={40} /></label>
-        <button className="ghost" onClick={() => setName(E.randomTitle())} title="Random title">🎲</button>
+        <button className="ghost" onClick={() => setName(E.randomTitle())} ><Icon name="dice" size={20} label="Random title" /></button>
       </div>
       <div className="row">
         <label className="grow">Topic
           <select value={topic} onChange={e => setTopic(e.target.value)} disabled={locked}>
-            {(locked ? [topic] : topics).map(t => <option key={t} value={t}>{TOPIC_BY_ID[t].name}{s.trend.topic === t ? ' 🔥' : ''}</option>)}
+            {(locked ? [topic] : topics).map(t => <option key={t} value={t}>{TOPIC_BY_ID[t].name}{s.trend.topic === t ? ' (trending)' : ''}</option>)}
           </select>
         </label>
         <label className="grow">Genre
           <select value={genre} onChange={e => setGenre(e.target.value)} disabled={locked}>
-            {(locked ? [genre] : genres).map(g => <option key={g} value={g}>{GENRE_BY_ID[g].name}{s.trend.genre === g ? ' 🔥' : ''}</option>)}
+            {(locked ? [genre] : genres).map(g => <option key={g} value={g}>{GENRE_BY_ID[g].name}{s.trend.genre === g ? ' (trending)' : ''}</option>)}
           </select>
         </label>
         <label className="grow">Size
@@ -187,7 +188,7 @@ function Planner({ s, preset, clearPreset, onDone }: { s: State; preset: Preset 
         <legend>Development focus</legend>
         <FocusSliders alloc={alloc} onChange={setAlloc} />
         {E.has(s, 'analytics') ? (
-          <p className="hint">📊 Genre fit <b>{pct(E.genreFit(norm, genre))}</b> · Topic combo <b>{E.comboFit(topic, genre) === 1 ? 'great' : E.comboFit(topic, genre) > 0.5 ? 'okay' : 'odd'}</b></p>
+          <p className="hint"><Icon name="chart" /> Genre fit <b>{pct(E.genreFit(norm, genre))}</b> · Topic combo <b>{E.comboFit(topic, genre) === 1 ? 'great' : E.comboFit(topic, genre) > 0.5 ? 'okay' : 'odd'}</b></p>
         ) : <p className="hint muted">Research Player Analytics to see how well your focus fits the genre.</p>}
       </fieldset>
       <div className="row end">
@@ -273,7 +274,7 @@ function ProjectDetail({ s, p }: { s: State; p: Project }) {
           <div className="mini-row"><span>Hype</span><Bar value={p.hype} color="var(--hype)" label={Math.round(p.hype)} /></div>
           <label className="toggle">
             <input type="checkbox" checked={p.crunch} onChange={e => act(st => E.setCrunch(st, p.id, e.target.checked))} />
-            🔥 Crunch <small className="muted">+35% output, +20% speed, more bugs, burns energy & morale{p.crunchWeeks > 0 ? ` · ${p.crunchWeeks} wk so far` : ''}</small>
+            <Icon name="fire" /> Crunch <small className="muted">+35% output, +20% speed, more bugs, burns energy & morale{p.crunchWeeks > 0 ? ` · ${p.crunchWeeks} wk so far` : ''}</small>
           </label>
           <h3>Marketing</h3>
           <div className="row wrap">
@@ -291,7 +292,7 @@ function ProjectDetail({ s, p }: { s: State; p: Project }) {
       <FocusSliders alloc={Object.fromEntries(AREAS.map(a => [a, p.alloc[a] * 100])) as Record<Area, number>} onChange={a => act(st => E.setAlloc(st, p.id, a))} />
       <div className="row end">
         <button className="danger ghost" onClick={() => confirm('Cancel this project? Spent budget is lost.') && act(st => E.cancelProject(st, p.id))}>Cancel project</button>
-        <button className="primary" disabled={p.phase !== 'polish'} onClick={() => act(st => E.releaseProject(st, p.id))}>🚀 Release game</button>
+        <button className="primary" disabled={p.phase !== 'polish'} onClick={() => act(st => E.releaseProject(st, p.id))}><Icon name="rocket" /> Release game</button>
       </div>
     </div>
   )
@@ -304,7 +305,7 @@ function ProjectCard({ s, p, open, onToggle }: { s: State; p: Project; open: boo
       <button className="project-head" onClick={onToggle} aria-expanded={open}>
         <span className="grow">
           <b>{p.name}</b>
-          <small className="muted"> · {E.projectTeam(s, p).length} people{p.crunch ? ' · 🔥 crunch' : ''}</small>
+          <small className="muted"> · {E.projectTeam(s, p).length} people{p.crunch && <> · <Icon name="fire" size={13} /> crunch</>}</small>
         </span>
         <span className={`phase ${p.contract ? 'contract' : p.phase}`}>{label}</span>
       </button>

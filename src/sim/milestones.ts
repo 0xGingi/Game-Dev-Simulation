@@ -36,6 +36,6 @@ export function checkMilestones(s: State) {
     if (s.milestones.includes(m.id) || !m.check(s)) continue
     s.milestones.push(m.id)
     s.fans += m.fans
-    log(s, `🏅 Milestone: ${m.name} — ${m.desc}${m.fans ? ` (+${m.fans.toLocaleString()} fans)` : ''}`, 'good')
+    log(s, `Milestone: ${m.name} — ${m.desc}${m.fans ? ` (+${m.fans.toLocaleString()} fans)` : ''}`, 'good', 'medal')
   }
 }

@@ -19,6 +19,7 @@ export interface Genre {
   name: string
   ideal: Record<Area, number> // ideal focus split, sums to 1
   mmoFit: number // how well it works as an MMO
+  year?: number // earliest year it can be researched
 }
 
 const g = (gameplay: number, story: number, world: number, graphics: number, audio: number, tech: number) =>
@@ -33,6 +34,15 @@ export const GENRES: Genre[] = [
   { id: 'simulation', name: 'Simulation', ideal: g(0.3, 0.05, 0.2, 0.1, 0.05, 0.3), mmoFit: 0.6 },
   { id: 'racing', name: 'Racing', ideal: g(0.25, 0, 0.15, 0.3, 0.1, 0.2), mmoFit: 0.4 },
   { id: 'shooter', name: 'Shooter', ideal: g(0.25, 0.05, 0.2, 0.2, 0.1, 0.2), mmoFit: 0.7 },
+  { id: 'platformer', name: 'Platformer', ideal: g(0.4, 0.05, 0.2, 0.2, 0.1, 0.05), mmoFit: 0.2 },
+  { id: 'sports', name: 'Sports', ideal: g(0.35, 0, 0.1, 0.25, 0.1, 0.2), mmoFit: 0.5, year: 2 },
+  { id: 'fighting', name: 'Fighting', ideal: g(0.4, 0.05, 0.05, 0.25, 0.1, 0.15), mmoFit: 0.5, year: 3 },
+  { id: 'visualnovel', name: 'Visual Novel', ideal: g(0.05, 0.55, 0.1, 0.2, 0.1, 0), mmoFit: 0.1, year: 4 },
+  { id: 'rhythm', name: 'Rhythm', ideal: g(0.35, 0.05, 0.05, 0.15, 0.4, 0), mmoFit: 0.3, year: 5 },
+  { id: 'stealth', name: 'Stealth', ideal: g(0.3, 0.2, 0.25, 0.1, 0.1, 0.05), mmoFit: 0.3, year: 7 },
+  { id: 'survival', name: 'Survival', ideal: g(0.3, 0.1, 0.3, 0.1, 0.1, 0.1), mmoFit: 0.8, year: 10 },
+  { id: 'roguelike', name: 'Roguelike', ideal: g(0.45, 0.05, 0.25, 0.05, 0.05, 0.15), mmoFit: 0.3, year: 12 },
+  { id: 'sandbox', name: 'Sandbox', ideal: g(0.3, 0, 0.35, 0.1, 0.05, 0.2), mmoFit: 0.9, year: 14 },
 ]
 
 export interface Topic { id: string; name: string; good: string[]; bad: string[] }
@@ -40,26 +50,47 @@ const t = (name: string, good: string[], bad: string[] = []): Topic =>
   ({ id: name.toLowerCase().replace(/[^a-z]/g, ''), name, good, bad })
 
 export const TOPICS: Topic[] = [
-  t('Fantasy', ['rpg', 'adventure', 'strategy'], ['racing']),
-  t('Sci-Fi', ['shooter', 'strategy', 'rpg']),
-  t('Pirates', ['adventure', 'action', 'strategy'], ['puzzle']),
-  t('Detective', ['adventure', 'puzzle'], ['racing', 'shooter']),
-  t('Ninja', ['action'], ['simulation', 'strategy']),
-  t('Farm', ['simulation', 'puzzle'], ['shooter', 'racing']),
-  t('Medieval', ['strategy', 'rpg', 'simulation'], ['racing']),
-  t('Zombies', ['shooter', 'action'], ['racing', 'simulation']),
-  t('Space', ['simulation', 'strategy', 'shooter']),
-  t('City', ['simulation', 'strategy'], ['shooter', 'rpg']),
-  t('Cyberpunk', ['rpg', 'shooter', 'action'], ['puzzle']),
-  t('Street Racing', ['racing'], ['rpg', 'strategy', 'adventure']),
-  t('Horror', ['adventure', 'action', 'shooter'], ['racing']),
-  t('Mythology', ['rpg', 'action', 'strategy']),
-  t('Dinosaurs', ['action', 'simulation']),
-  t('Military', ['shooter', 'strategy', 'simulation'], ['puzzle']),
-  t('Post-Apocalyptic', ['rpg', 'shooter'], ['puzzle']),
-  t('Superheroes', ['action'], ['puzzle', 'simulation']),
-  t('Cooking', ['simulation', 'puzzle'], ['shooter', 'rpg']),
-  t('Dungeon', ['rpg', 'action'], ['racing']),
+  t('Fantasy', ['rpg', 'adventure', 'strategy', 'roguelike'], ['racing', 'sports']),
+  t('Sci-Fi', ['shooter', 'strategy', 'rpg', 'survival']),
+  t('Pirates', ['adventure', 'action', 'strategy'], ['puzzle', 'rhythm']),
+  t('Detective', ['adventure', 'puzzle', 'visualnovel'], ['racing', 'shooter', 'sports']),
+  t('Ninja', ['action', 'stealth', 'platformer', 'fighting'], ['simulation', 'strategy']),
+  t('Farm', ['simulation', 'puzzle', 'sandbox'], ['shooter', 'racing', 'fighting']),
+  t('Medieval', ['strategy', 'rpg', 'simulation'], ['racing', 'rhythm']),
+  t('Zombies', ['shooter', 'action', 'survival'], ['racing', 'simulation', 'sports']),
+  t('Space', ['simulation', 'strategy', 'shooter', 'sandbox']),
+  t('City', ['simulation', 'strategy', 'sandbox'], ['shooter', 'rpg', 'fighting']),
+  t('Cyberpunk', ['rpg', 'shooter', 'action', 'stealth'], ['puzzle', 'sports']),
+  t('Street Racing', ['racing'], ['rpg', 'strategy', 'adventure', 'visualnovel']),
+  t('Horror', ['adventure', 'action', 'shooter', 'survival', 'visualnovel'], ['racing', 'sports', 'rhythm']),
+  t('Mythology', ['rpg', 'action', 'strategy', 'fighting']),
+  t('Dinosaurs', ['action', 'simulation', 'survival']),
+  t('Military', ['shooter', 'strategy', 'simulation', 'stealth'], ['puzzle', 'rhythm']),
+  t('Post-Apocalyptic', ['rpg', 'shooter', 'survival'], ['puzzle', 'sports']),
+  t('Superheroes', ['action', 'fighting'], ['puzzle', 'simulation']),
+  t('Cooking', ['simulation', 'puzzle', 'rhythm'], ['shooter', 'rpg', 'fighting']),
+  t('Dungeon', ['rpg', 'action', 'roguelike'], ['racing', 'sports']),
+  t('Wild West', ['shooter', 'action', 'rpg'], ['puzzle', 'rhythm']),
+  t('Vikings', ['strategy', 'action', 'survival'], ['racing', 'visualnovel']),
+  t('Ancient Egypt', ['strategy', 'adventure', 'puzzle'], ['racing', 'shooter']),
+  t('Samurai', ['action', 'fighting', 'stealth'], ['racing', 'puzzle']),
+  t('Dragons', ['rpg', 'action', 'strategy'], ['racing', 'sports']),
+  t('Vampires', ['rpg', 'action', 'visualnovel'], ['sports', 'racing']),
+  t('Aliens', ['shooter', 'strategy', 'survival'], ['sports']),
+  t('Robots', ['action', 'fighting', 'puzzle', 'platformer']),
+  t('Mechs', ['shooter', 'fighting', 'strategy'], ['visualnovel', 'rhythm']),
+  t('Steampunk', ['adventure', 'rpg', 'strategy'], ['sports']),
+  t('Time Travel', ['adventure', 'puzzle', 'platformer'], ['sports', 'racing']),
+  t('Spies', ['stealth', 'action', 'adventure'], ['rhythm', 'simulation']),
+  t('Crime', ['action', 'shooter', 'stealth'], ['puzzle', 'rhythm']),
+  t('Magic School', ['rpg', 'visualnovel', 'adventure'], ['shooter', 'racing']),
+  t('Underwater', ['adventure', 'survival', 'simulation'], ['racing', 'fighting']),
+  t('Monsters', ['rpg', 'action', 'fighting', 'roguelike']),
+  t('Theme Park', ['simulation', 'strategy', 'sandbox'], ['shooter', 'fighting', 'stealth']),
+  t('Pets', ['simulation', 'puzzle', 'platformer'], ['shooter', 'fighting', 'survival']),
+  t('Sports Stars', ['sports', 'simulation'], ['rpg', 'stealth', 'visualnovel']),
+  t('Music', ['rhythm', 'simulation', 'visualnovel'], ['shooter', 'strategy', 'survival']),
+  t('Fairy Tale', ['adventure', 'platformer', 'puzzle', 'visualnovel'], ['shooter', 'sports']),
 ]
 export const START_TOPICS = ['fantasy', 'scifi', 'pirates', 'detective', 'ninja', 'farm']
 export const START_GENRES = ['action', 'adventure', 'puzzle']
@@ -148,7 +179,7 @@ export interface Research {
 export const RESEARCH: Research[] = [
   ...GENRES.filter(x => !START_GENRES.includes(x.id)).map((x, i): Research => ({
     id: `genre:${x.id}`, name: `${x.name} genre`, desc: `Unlocks the ${x.name} genre.`,
-    rp: 20 + i * 10, cash: 0, unlock: { genre: x.id },
+    rp: 20 + i * 10, cash: 0, minYear: x.year, unlock: { genre: x.id },
   })),
   ...TOPICS.filter(x => !START_TOPICS.includes(x.id)).map((x): Research => ({
     id: `topic:${x.id}`, name: `${x.name} topic`, desc: `Unlocks the ${x.name} topic.`, rp: 10, cash: 0, unlock: { topic: x.id },
@@ -271,4 +302,21 @@ export const CONTRACT_JOBS: { title: string; areas: Area[] }[] = [
 ]
 
 /** How well each genre works as a spectator sport. Others cannot host leagues. */
-export const ESPORTS_GENRES: Record<string, number> = { shooter: 1, strategy: 1, action: 0.8, racing: 0.7 }
+export const ESPORTS_GENRES: Record<string, number> = { shooter: 1, strategy: 1, fighting: 0.95, sports: 0.9, action: 0.8, racing: 0.7, rhythm: 0.4 }
+
+/** Genre affinities for the newer genres, merged into each platform (others default to 0.7). */
+const EXTRA_AFF: Record<string, Partial<Record<string, number>>> = {
+  pc: { survival: 1, sandbox: 1, roguelike: 1, visualnovel: 0.9, stealth: 0.9, fighting: 0.6, sports: 0.7, platformer: 0.6, rhythm: 0.5 },
+  boxer: { platformer: 1, sports: 0.9, fighting: 0.8, rhythm: 0.5, visualnovel: 0.3 },
+  pocket: { platformer: 1, rhythm: 0.9, visualnovel: 0.8, roguelike: 0.8, fighting: 0.6, sports: 0.7 },
+  nova: { platformer: 1, fighting: 1, sports: 1, stealth: 0.9, rhythm: 0.8, visualnovel: 0.5 },
+  pocket2: { platformer: 1, rhythm: 1, visualnovel: 0.9, roguelike: 0.9, fighting: 0.7 },
+  nova2: { fighting: 1, sports: 1, stealth: 1, platformer: 0.9, survival: 0.8, rhythm: 0.8 },
+  kestrel: { platformer: 1, rhythm: 0.9, sports: 0.9, fighting: 0.8, visualnovel: 0.6 },
+  orbit: { rhythm: 1, visualnovel: 0.9, roguelike: 0.8, sports: 0.6, platformer: 0.7, sandbox: 0.7, fighting: 0.4, stealth: 0.4 },
+  nova3: { fighting: 1, sports: 1, stealth: 1, survival: 0.9, sandbox: 0.9, platformer: 0.8 },
+  kestrel2: { platformer: 1, rhythm: 1, sports: 0.9, fighting: 0.9, roguelike: 0.8 },
+  cloud: { survival: 0.9, sandbox: 0.9, roguelike: 0.8, fighting: 0.8, sports: 0.8 },
+  nova4: { fighting: 1, sports: 1, stealth: 1, survival: 1, sandbox: 0.9, platformer: 0.8 },
+}
+for (const p of PLATFORMS) p.aff = { ...EXTRA_AFF[p.id], ...p.aff }

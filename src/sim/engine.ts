@@ -27,7 +27,7 @@ export * from './esports'
 export * from './layout'
 export { resolveEvent } from './events'
 
-const SAVE_VERSION = 6
+const SAVE_VERSION = 7
 
 // ---------- new game / saves ----------
 export function newGame(company = 'Pixel Forge', tutorial = false): State {
@@ -104,6 +104,13 @@ export function migrate(raw: State): State {
     for (const g of s.games) { trim(g.history); if (g.mmo) trim(g.mmo.history); if (g.esports) trim(g.esports.history) }
     for (const c of s.consoles) trim(c.history)
     s.version = 6
+  }
+  if (s.version < 7) {
+    // office moved from a 960x540 vector scene to a 384x216 pixel scene
+    const px = (p: { x: number; y: number }) => ({ x: Math.round(p.x * 0.4), y: Math.round(p.y * 0.4) })
+    s.layout.desks = s.layout.desks.map(d => (d ? px(d) : null))
+    s.layout.perks = Object.fromEntries(Object.entries(s.layout.perks).map(([k, v]) => [k, px(v)]))
+    s.version = 7
   }
   return s
 }

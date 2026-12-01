@@ -3,6 +3,7 @@ import * as E from '../sim/engine'
 import type { Game, State } from '../sim/types'
 import { act } from '../store'
 import { Bar, Spark, Stat, money, num } from './bits'
+import { Icon } from './icons'
 
 /** League controls for a competitive game. Renders nothing for genres that can't host esports. */
 export function EsportsBox({ s, g }: { s: State; g: Game }) {
@@ -13,7 +14,7 @@ export function EsportsBox({ s, g }: { s: State; g: Game }) {
     return (
       <div className="support">
         <div className="row between">
-          <b>🏆 Esports</b>
+          <b><Icon name="trophy" /> Esports</b>
           <button disabled={!!why} title={why ?? ''} onClick={() => act(st => E.foundLeague(st, g.id))}>Found a pro league <small>{money(E.leagueSetupCost(s))}</small></button>
         </div>
         {why && <small className="muted">{why}</small>}
@@ -24,7 +25,7 @@ export function EsportsBox({ s, g }: { s: State; g: Game }) {
   return (
     <div className="support">
       <div className="row between">
-        <b>🏆 {g.name} Pro League · season {e.season}</b>
+        <b><Icon name="trophy" /> {g.name} Pro League · season {e.season}</b>
         <button className="danger ghost" onClick={() => confirm('Shut down the league?') && act(st => E.endLeague(st, g.id))}>End league</button>
       </div>
       <Spark data={e.history.slice(-104)} color="#f1c232" height={28} />

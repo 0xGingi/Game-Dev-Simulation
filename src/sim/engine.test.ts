@@ -118,7 +118,7 @@ test('v1 saves migrate', () => {
   for (const k of ['rivals', 'releases', 'awards', 'loans', 'perks', 'weekIn', 'weekOut']) delete s[k]
   s.employees.forEach((e: any) => delete e.traits)
   const m = E.migrate(s)
-  expect(m.version).toBe(6)
+  expect(m.version).toBe(7)
   expect(m.rivals.length).toBeGreaterThan(0)
   run(m, 30)
 })
@@ -219,7 +219,7 @@ test('rivals pick platforms and publish on your console for a fee', () => {
   const c = s.consoles[0]
   c.launchWeek = E.week(s)
   c.users = 5e7 // a dominant platform: rivals should flock to it
-  for (let i = 0; i < 200 && c.thirdParty === 0; i++) E.tick(s)
+  for (let i = 0; i < 7 * 52 * 3 && c.thirdParty === 0; i++) E.tick(s)
   expect(c.thirdParty).toBeGreaterThan(0)
   expect(s.releases.filter(r => !r.mine).every(r => r.platforms.length >= 1)).toBe(true)
 })
@@ -263,12 +263,20 @@ test('seating: teammates together and perks nearby boost productivity', () => {
   s.employees[0].assignment = 'research'
   s.perks = ['coffee']
   const e = s.employees[0]
-  E.moveDesk(s, 0, { x: 100, y: 500 })
-  E.movePerk(s, 'coffee', { x: 900, y: 500 })
-  for (let i = 1; i < 4; i++) E.moveDesk(s, i, { x: 860, y: 300 + i * 40 })
+  E.moveDesk(s, 0, { x: 30, y: 200 })
+  E.movePerk(s, 'coffee', { x: 360, y: 200 })
+  for (let i = 1; i < 4; i++) E.moveDesk(s, i, { x: 340, y: 120 + i * 16 })
   const apart = E.productivity(s, e)
-  E.moveDesk(s, 0, { x: 880, y: 470 })
+  E.moveDesk(s, 0, { x: 350, y: 190 })
   expect(E.productivity(s, e)).toBeGreaterThan(apart * 1.1)
   E.moveOffice(s, 3)
   expect(s.layout.desks.length).toBe(0) // new office, fresh layout
+})
+
+test('genre and topic data is consistent', async () => {
+  const { GENRES, TOPICS } = await import('./data')
+  const ids = new Set(GENRES.map(g => g.id))
+  for (const g of GENRES) expect({ id: g.id, sum: Math.round(Object.values(g.ideal).reduce((a, b) => a + b, 0) * 100) }).toEqual({ id: g.id, sum: 100 })
+  for (const t of TOPICS) for (const id of [...t.good, ...t.bad]) expect({ topic: t.name, id, known: ids.has(id) }).toEqual({ topic: t.name, id, known: true })
+  expect(new Set(TOPICS.map(t => t.id)).size).toBe(TOPICS.length)
 })
