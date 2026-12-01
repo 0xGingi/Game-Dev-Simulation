@@ -231,6 +231,24 @@ function ContractProgress({ s, p }: { s: State; p: Project }) {
   )
 }
 
+/** Which engine a project is built on, and the option to move it to the newest one. */
+function EngineRow({ s, p }: { s: State; p: Project }) {
+  const up = E.projectEngineUpgrade(s, p)
+  const era = E.expectedTier(E.year(s))
+  return (
+    <div className="engine-row">
+      <div className="mini-row"><span>Engine</span>
+        <b className={p.engineTier < era ? 'warn' : ''}>v{p.engineTier} <small className="muted">· this era expects v{era}{p.engineTier < era ? ' — reviews will call it dated' : ''}</small></b>
+      </div>
+      {up && (
+        <button className="small" disabled={s.cash < up.cost} onClick={() => confirm(`Move "${p.name}" to engine v${up.target}? It costs ${money(up.cost)}, sets development back ${Math.round(up.setback * 100)}% and introduces some bugs.`) && act(st => E.upgradeProjectEngine(st, p.id))}>
+          <Icon name="sparkle" size={14} /> Move to engine v{up.target} <small>{money(up.cost)} · −{Math.round(up.setback * 100)}% progress</small>
+        </button>
+      )}
+    </div>
+  )
+}
+
 function ProjectDetail({ s, p }: { s: State; p: Project }) {
   const size = SIZE_BY_ID[p.size]
   const team = E.teamOn(s, `dev:${p.id}`)
@@ -267,6 +285,7 @@ function ProjectDetail({ s, p }: { s: State; p: Project }) {
         </div>
         <div>
           <h3>Status</h3>
+          <EngineRow s={s} p={p} />
           <div className="mini-row"><span>Bugs</span><Bar value={p.bugs} max={Math.max(10, pts * 0.4)} color="var(--bad)" label={Math.round(p.bugs)} /></div>
           <div className="mini-row"><span>Hype</span><Bar value={p.hype} color="var(--hype)" label={Math.round(p.hype)} /></div>
           <label className="toggle">

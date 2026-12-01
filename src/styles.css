@@ -498,3 +498,5 @@ label > .select-trigger { margin-top: 0; }
 .segmented button.on { background: var(--plastic); }
 small.fx { color: var(--great); font-weight: 700; }
 .assign-select { min-width: 200px; }
+.engine-row { display: grid; gap: 4px; margin-bottom: 6px; }
+.engine-row button { justify-self: start; }

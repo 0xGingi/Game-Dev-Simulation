@@ -356,3 +356,22 @@ test('MMO population stays near its market even with every feature built', () =>
   run(s, 7 * 52 * 3)
   expect(m.players).toBeLessThan(E.mmoPotential(s, gm) * 1.5)
 })
+
+test('projects can move to a newer engine mid-development', () => {
+  const s = rich()
+  s.day = 7 * 52 * 10 // year 11: the era expects engine v3
+  E.startProject(s, { name: 'Late Tech', topic: 'fantasy', genre: 'rpg', size: 'small', platforms: ['pc'], alloc: alloc('rpg'), team: everyone(s) })
+  const p = s.projects[0]
+  run(s, 30)
+  expect(E.projectEngineUpgrade(s, p)).toBeNull() // nothing newer researched yet
+  const dated = E.evaluate(s, { ...p, bugs: 0 }).score
+  s.research.push('engine:2', 'engine:3')
+  const up = E.projectEngineUpgrade(s, p)!
+  const progress = p.progress
+  const cash = s.cash
+  E.upgradeProjectEngine(s, p.id)
+  expect(p.engineTier).toBe(3)
+  expect(p.progress).toBeCloseTo(Math.max(0, progress - up.setback))
+  expect(s.cash).toBe(cash - up.cost)
+  expect(E.evaluate(s, { ...p, bugs: 0 }).score).toBeGreaterThan(dated)
+})

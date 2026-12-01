@@ -166,6 +166,30 @@ export function marketing(s: State, pid: number, id: string) {
   log(s, `${m.name} for "${p.name}" — hype is building.`)
 }
 
+/** Moving an in-progress game to your newest engine: costs cash, sets progress back and adds bugs. */
+export function projectEngineUpgrade(s: State, p: Project) {
+  const target = engineTier(s)
+  const jump = target - p.engineTier
+  if (p.contract || jump <= 0) return null
+  const size = SIZE_BY_ID[p.size]
+  return {
+    target, jump,
+    cost: Math.round((size.budget * 0.1 + 5000 * size.reach) * jump * (1 + 0.05 * (year(s) - 1))),
+    setback: Math.min(0.5, 0.1 * jump), // share of development progress lost
+  }
+}
+export function upgradeProjectEngine(s: State, pid: number) {
+  const p = projectById(s, pid)
+  const up = p && projectEngineUpgrade(s, p)
+  if (!p || !up || s.cash < up.cost) return
+  spend(s, up.cost, 'production')
+  p.engineTier = up.target
+  p.progress = Math.max(0, p.progress - up.setback)
+  if (p.phase === 'polish') p.phase = 'dev' // back to building on the new tech
+  p.bugs += AREAS.reduce((sum, a) => sum + p.points[a], 0) * 0.05 * up.jump // migration breaks things
+  log(s, `"${p.name}" moved to engine v${up.target}.`)
+}
+
 export function cancelProject(s: State, pid: number) {
   const p = projectById(s, pid)
   if (!p) return
