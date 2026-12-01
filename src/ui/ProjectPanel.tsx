@@ -42,11 +42,13 @@ function assignmentLabel(s: State, e: Employee) {
 /** Pick who works on a project. Defaults to the idle bench. */
 export function TeamPicker({ s, team, setTeam, ideal }: { s: State; team: number[]; setTeam: (t: number[]) => void; ideal?: number }) {
   const toggle = (id: number) => setTeam(team.includes(id) ? team.filter(x => x !== id) : [...team, id])
+  const pool = s.employees.filter(e => isFree(s, e) || team.includes(e.id))
   return (
     <fieldset>
       <legend>Team ({team.length}{ideal ? ` · ideal ${ideal}, max useful ${Math.ceil(ideal * 1.5)}` : ''})</legend>
       <div className="chips">
-        {s.employees.map(e => (
+        {!pool.length && <span className="muted">Nobody is idle. Free someone up in the Staff tab.</span>}
+        {pool.map(e => (
           <label key={e.id} className={`chip ${team.includes(e.id) ? 'on' : ''}`} title={`design ${Math.round(e.design)} · tech ${Math.round(e.tech)} · art ${Math.round(e.art)}`}>
             <input type="checkbox" checked={team.includes(e.id)} onChange={() => toggle(e.id)} />
             {e.name.split(' ')[0]} <small>{assignmentLabel(s, e)}</small>
@@ -56,7 +58,9 @@ export function TeamPicker({ s, team, setTeam, ideal }: { s: State; team: number
     </fieldset>
   )
 }
-const benchIds = (s: State) => s.employees.filter(e => e.assignment === 'idle' || (e.assignment.startsWith('dev:') && !E.projectOf(s, e))).map(e => e.id)
+/** Idle and present (people left on a finished project count as idle). */
+const isFree = (s: State, e: Employee) => !e.away && (e.assignment === 'idle' || (e.assignment.startsWith('dev:') && !E.projectOf(s, e)))
+const benchIds = (s: State) => s.employees.filter(e => isFree(s, e)).map(e => e.id)
 
 function RivalWatch({ s, genre }: { s: State; genre: string }) {
   const w = E.week(s)
@@ -216,7 +220,7 @@ function Planner({ s, preset, clearPreset, onDone }: { s: State; preset: Preset 
 
 function TeamRow({ s, p }: { s: State; p: Project }) {
   const team = E.projectTeam(s, p)
-  const bench = s.employees.filter(e => !team.includes(e))
+  const bench = s.employees.filter(e => isFree(s, e))
   return (
     <div className="chips">
       {team.map(e => (

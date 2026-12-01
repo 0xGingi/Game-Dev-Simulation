@@ -64,7 +64,7 @@ function EngineList({ s }: { s: State }) {
 function BuildForm({ s }: { s: State }) {
   const [name, setName] = useState(`Engine ${s.engines.length}`)
   const [levels, setLevels] = useState<EngineLevels>(() => Object.fromEntries(E.COMPONENT_IDS.map(c => [c, E.researchedLevel(s, c)])) as EngineLevels)
-  const [team, setTeam] = useState<number[]>(() => s.employees.filter(e => e.assignment === 'idle').map(e => e.id))
+  const [team, setTeam] = useState<number[]>(() => s.employees.filter(e => e.assignment === 'idle' && !e.away).map(e => e.id))
   const [err, setErr] = useState<string | null>(null)
   const blocker = E.engineBuildBlocker(s, name, levels, team)
   const work = E.engineWork(levels)
