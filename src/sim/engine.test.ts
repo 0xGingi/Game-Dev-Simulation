@@ -1,13 +1,19 @@
 import { expect, test } from 'bun:test'
 import { AREAS, GENRE_BY_ID, MMO_FEATURE_BY_ID, MMO_FEATURES as MMO_FEATURES_ALL } from './data'
 import * as E from './engine'
-import type { Project, State } from './types'
+import type { EngineLevels, Project, State } from './types'
 
 const run = (s: State, days: number) => { for (let i = 0; i < days; i++) E.tick(s) }
 const alloc = (genre: string) => ({ ...GENRE_BY_ID[genre].ideal })
 const rich = () => { const s = E.newGame(); s.cash = 1e9; return s }
 
 const everyone = (s: State) => s.employees.map(e => e.id)
+/** Give the studio a finished engine with every component at level n (or custom levels). */
+const addEngine = (s: State, n: number, over: Partial<EngineLevels> = {}) => {
+  const e = { id: s.nextId++, name: `Test Engine ${n}`, levels: { ...E.allLevels(n), ...over }, built: E.week(s) }
+  s.engines.push(e)
+  return e
+}
 function ship(s: State, spec: Partial<E.ProjectSpec> = {}) {
   expect(E.startProject(s, { name: 'Test Quest', topic: 'fantasy', genre: 'adventure', size: 'small', platforms: ['pc'], alloc: alloc('adventure'), team: everyone(s), ...spec })).toBeNull()
   const p = s.projects.at(-1)!
@@ -19,7 +25,7 @@ function ship(s: State, spec: Partial<E.ProjectSpec> = {}) {
 
 const project = (over: Partial<Project>): Project => ({
   name: 'x', topic: 'fantasy', genre: 'rpg', size: 'small', platforms: ['pc'], progress: 1, phase: 'polish', bugs: 0, hype: 0,
-  crunch: false, engineTier: 1, mmoModel: 'sub', cost: 0, startDay: 0, kind: 'new', ref: null, speed: 1, publisher: null, id: 999, crunchWeeks: 0, contract: null,
+  crunch: false, engine: { id: 0, name: 'Starter Kit', levels: E.allLevels(1) }, build: null, mmoModel: 'sub', cost: 0, startDay: 0, kind: 'new', ref: null, speed: 1, publisher: null, id: 999, crunchWeeks: 0, contract: null,
   overpromised: false, ads: {}, alloc: alloc('rpg'), points: Object.fromEntries(AREAS.map(a => [a, 15])) as Project['points'], ...over,
 })
 
@@ -118,7 +124,7 @@ test('v1 saves migrate', () => {
   for (const k of ['rivals', 'releases', 'awards', 'loans', 'perks', 'weekIn', 'weekOut']) delete s[k]
   s.employees.forEach((e: any) => delete e.traits)
   const m = E.migrate(s)
-  expect(m.version).toBe(9)
+  expect(m.version).toBe(10)
   expect(m.rivals.length).toBeGreaterThan(0)
   run(m, 30)
 })
@@ -129,6 +135,7 @@ test('MMO: neglected worlds bleed players, maintained ones hold', () => {
     s.day = 7 * 52 * 12
     for (let i = 0; i < 8; i++) s.employees.push({ ...s.employees[0], id: 100 + i, founder: false, salary: 0, design: 60, tech: 60, art: 60, traits: [] })
     s.research.push('size:mmo', 'netcode')
+    addEngine(s, 1, { network: 2 })
     expect(E.startProject(s, { name: 'Realm', topic: 'fantasy', genre: 'rpg', size: 'mmo', platforms: ['pc'], alloc: alloc('rpg'), mmoModel: 'sub', team: everyone(s) })).toBeNull()
     const p = s.projects[0]
     while (p.phase === 'dev') E.tick(s)
@@ -293,7 +300,7 @@ function liveMmo(year = 12) {
   const s = rich()
   s.day = 7 * 52 * (year - 1)
   const gm = ship(s, { genre: 'rpg', alloc: alloc('rpg') })
-  gm.mmo = E.launchMmo(s, gm, 'sub', 1)
+  gm.mmo = E.launchMmo(s, gm, 'sub', E.engineRef(addEngine(s, 1, { network: 2 })))
   for (let i = 0; i < 4; i++) s.employees.push({ ...s.employees[0], id: 950 + i, founder: false, traits: [], design: 60, tech: 60, art: 60, assignment: `live:${gm.id}` })
   return { s, gm, m: gm.mmo }
 }
@@ -314,13 +321,14 @@ test('MMO features: one job at a time, effects apply when built', () => {
 
 test('MMO engine: an outdated world is penalised until upgraded', () => {
   const { s, gm, m } = liveMmo(12)
-  s.research.push('engine:2', 'engine:3')
-  expect(E.engineGap(s, m)).toBeGreaterThan(0)
+  expect(E.engineGap(s, gm)).toBeGreaterThan(0)
+  expect(E.engineUpgrade(s, gm)).toBeNull() // nothing better built yet
+  const better = addEngine(s, 3)
   const before = E.mmoPotential(s, gm)
   E.startEngineUpgrade(s, gm.id)
   expect(m.work?.kind).toBe('engine')
   run(s, 7 * 20)
-  expect(m.engine).toBe(3)
+  expect(m.engine.id).toBe(better.id)
   expect(E.mmoPotential(s, gm)).toBeGreaterThan(before)
 })
 
@@ -344,7 +352,6 @@ test('v7 saves migrate MMO expansions into the work slot', () => {
   expect(mm.work).toEqual({ kind: 'expansion', progress: 40, need: 250 })
   expect(mm.cooldowns.festival).toBe(3)
   expect(mm.features).toEqual([])
-  expect(mm.engine).toBeGreaterThanOrEqual(1)
   expect(m).toBeDefined()
 })
 
@@ -365,13 +372,126 @@ test('projects can move to a newer engine mid-development', () => {
   run(s, 30)
   expect(E.projectEngineUpgrade(s, p)).toBeNull() // nothing newer researched yet
   const dated = E.evaluate(s, { ...p, bugs: 0 }).score
-  s.research.push('engine:2', 'engine:3')
+  const better = addEngine(s, 3)
   const up = E.projectEngineUpgrade(s, p)!
   const progress = p.progress
   const cash = s.cash
   E.upgradeProjectEngine(s, p.id)
-  expect(p.engineTier).toBe(3)
+  expect(p.engine.id).toBe(better.id)
   expect(p.progress).toBeCloseTo(Math.max(0, progress - up.setback))
   expect(s.cash).toBe(cash - up.cost)
   expect(E.evaluate(s, { ...p, bugs: 0 }).score).toBeGreaterThan(dated)
+})
+
+test('engine builds: research caps the design, the build takes a slot, and the engine lands when done', () => {
+  const s = rich()
+  s.day = 7 * 52 * 10
+  const lv = { ...E.allLevels(1), graphics: 2 }
+  expect(E.engineDesignBlocker(s, 'Spark', lv)).toContain('Research Graphics 2')
+  s.research.push('tech:graphics:2')
+  expect(E.researchedLevel(s, 'graphics')).toBe(2)
+  expect(E.startEngineBuild(s, 'Spark', lv, everyone(s))).toBeNull()
+  const p = s.projects[0]
+  expect(p.build).not.toBeNull()
+  expect(E.daysLeft(s, p)).toBeLessThan(Infinity)
+  run(s, 7 * 52)
+  expect(s.projects).toHaveLength(0)
+  expect(s.games).toHaveLength(0)
+  expect(s.engines.at(-1)!.name).toBe('Spark')
+})
+
+test('genre quality: an audio-heavy engine suits a rhythm game more than a racer', () => {
+  const lv = { ...E.allLevels(2), audio: 6 }
+  expect(E.genreQuality(lv, 'rhythm')).toBeGreaterThan(E.genreQuality(lv, 'racing'))
+})
+
+test('a modern engine reviews better than the starter kit', () => {
+  const s = rich()
+  s.day = 7 * 52 * 15
+  const base = project({ genre: 'rpg' })
+  const dated = E.evaluate(s, base).score
+  const e = addEngine(s, 4)
+  expect(E.evaluate(s, { ...base, engine: E.engineRef(e) }).score).toBeGreaterThan(dated)
+})
+
+test('MMOs need networking 2', () => {
+  const s = rich()
+  s.day = 7 * 52 * 12
+  s.research.push('size:mmo', 'netcode')
+  const spec = { name: 'World', topic: 'fantasy', genre: 'rpg', size: 'mmo' as const, platforms: ['pc'], alloc: alloc('rpg'), team: everyone(s) }
+  expect(E.canStart(s, spec)).toContain('Networking')
+  addEngine(s, 1, { network: 2 })
+  expect(E.canStart(s, spec) ?? '').not.toContain('Networking')
+})
+
+test('workstations: parts unlock by year and boost skills', () => {
+  const s = rich()
+  expect(E.partBlocker(s, 'gpu')).toContain('year 6')
+  s.day = 7 * 52 * 6
+  const e = s.employees[0]
+  const before = E.skillFor(s, e, 'graphics')
+  E.upgradePart(s, 'gpu')
+  expect(s.pc.gpu).toBe(2)
+  expect(E.skillFor(s, e, 'graphics')).toBeGreaterThan(before)
+})
+
+test('server tiers: more players per server', () => {
+  const { s, gm, m } = liveMmo(13)
+  const cap = E.serverCapacity(s, m)
+  const up = E.serverUpgrade(s, gm)!
+  expect(up.blocked).toBeNull()
+  E.upgradeServers(s, gm.id)
+  expect(m.serverTier).toBe(2)
+  expect(E.serverCapacity(s, m)).toBeGreaterThan(cap)
+})
+
+test('goals: three per year, rewards paid once', () => {
+  const s = rich()
+  expect(s.goals.list).toHaveLength(3)
+  const g = s.goals.list[0]
+  g.target = 0
+  const before = { cash: s.cash, fans: s.fans, rp: s.rp }
+  E.goalsWeek(s)
+  E.goalsWeek(s)
+  expect(g.done).toBe(true)
+  expect(s.cash - before.cash + (s.fans - before.fans) + (s.rp - before.rp)).toBeGreaterThan(0)
+  const paid = s.cash
+  E.goalsWeek(s)
+  expect(s.cash).toBe(paid)
+  run(s, 7 * 52)
+  expect(s.goals.year).toBe(2)
+})
+
+test('market eras change sales', () => {
+  const s = rich()
+  const gm = ship(s)
+  s.era = { id: 'crash', name: 'Market crash', desc: '', until: 999 }
+  expect(E.eraMult(s, gm, 'pc')).toBeLessThan(1)
+  s.era = { id: 'indie', name: 'Indie boom', desc: '', until: 999 }
+  expect(E.eraMult(s, gm, 'pc')).toBeGreaterThan(1)
+})
+
+test('v9 saves migrate engine versions into tech levels and a legacy engine', () => {
+  const { s, gm } = liveMmo()
+  E.startProject(s, { name: 'Old', topic: 'fantasy', genre: 'rpg', size: 'small', platforms: ['pc'], alloc: alloc('rpg'), team: [s.employees[0].id] })
+  const legacy = s as any
+  legacy.version = 9
+  legacy.research.push('engine:2', 'engine:3')
+  legacy.engineLicensing = true
+  delete legacy.engines; delete legacy.licensedEngine; delete legacy.pc; delete legacy.goals; delete legacy.era
+  legacy.games.at(-1).mmo.engine = 2
+  delete legacy.games.at(-1).mmo.serverTier
+  const p = legacy.projects.at(-1)
+  p.engineTier = 3; delete p.engine; delete p.build
+  const out = E.migrate(legacy)
+  expect(out.version).toBe(10)
+  expect(out.research.some(id => id.startsWith('engine:'))).toBe(false)
+  expect(E.researchedLevel(out, 'audio')).toBe(3)
+  expect(out.engines.map(e => e.name)).toEqual(['Starter Kit', 'Legacy Engine v3'])
+  expect(out.licensedEngine).toBe(out.engines[1].id)
+  expect(out.games.find(g => g.id === gm.id)!.mmo!.engine.levels.graphics).toBe(2)
+  expect(out.games.find(g => g.id === gm.id)!.mmo!.serverTier).toBe(1)
+  expect(out.projects.at(-1)!.engine.levels.graphics).toBe(3)
+  expect(out.goals.list.length).toBeGreaterThan(0)
+  expect(out.pc.cpu).toBe(1)
 })

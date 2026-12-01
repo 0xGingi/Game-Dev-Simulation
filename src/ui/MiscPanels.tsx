@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { OFFICES, PERKS, RESEARCH, RESEARCH_BY_ID } from '../sim/data'
+import { OFFICES, PC_PARTS, PERKS, RESEARCH, RESEARCH_BY_ID } from '../sim/data'
 import { MILESTONES } from '../sim/milestones'
 import { CloudPanel } from './CloudPanel'
 import * as E from '../sim/engine'
@@ -11,7 +11,7 @@ import { Icon } from './icons'
 
 const GROUPS: [string, (id: string) => boolean][] = [
   ['Production', id => id.startsWith('size:') || id === 'qa' || id === 'analytics'],
-  ['Technology', id => id.startsWith('engine:') || id === 'netcode'],
+  ['Technology', id => id === 'netcode' || id === 'hardware'],
   ['Online & live ops', id => ['servertech', 'liveops', 'anticheat'].includes(id)],
   ['Business', id => id.startsWith('marketing:') || id === 'digital'],
   ['Genres', id => id.startsWith('genre:')],
@@ -47,7 +47,8 @@ export function ResearchPanel({ s }: { s: State }) {
           </section>
         )
       })}
-      {s.research.length > 0 && <p className="muted">Completed: {s.research.map(id => RESEARCH_BY_ID[id].name).join(', ')}</p>}
+      <p className="muted">Engine tech (graphics, audio, AI, physics, networking, tools) is researched in the <b>Engines</b> tab.</p>
+      {s.research.length > 0 && <p className="muted">Completed: {s.research.filter(id => !id.startsWith('tech:')).map(id => RESEARCH_BY_ID[id].name).join(', ')}</p>}
     </div>
   )
 }
@@ -124,7 +125,6 @@ export function CompanyPanel({ s }: { s: State }) {
   const last = s.ledger.at(-1)
   const slots = E.office(s).slots
   const loanMax = Math.max(0, E.maxLoan(s) - s.loans.reduce((sum, l) => sum + l.principal, 0))
-  const licence = E.licensingIncome(s)
   return (
     <div>
       <h2>Finances</h2>
@@ -155,7 +155,41 @@ export function CompanyPanel({ s }: { s: State }) {
       </div>
       <p className="muted small-print">Contracts delivered: {s.stats.contracts} · missed: {s.stats.contractsFailed}</p>
 
-      <h2>Bank & licensing</h2>
+      <h2>Goals for year {s.goals.year}</h2>
+      <div className="research-grid">
+        {s.goals.list.map(g => {
+          const v = E.goalProgress(s, g)
+          return (
+            <div key={g.id} className={`card research ${g.done ? 'current' : ''}`}>
+              <b>{g.done && <Icon name="badgeCheck" size={16} />} {g.text}</b>
+              <Bar value={Math.min(v, g.target)} max={g.target} color="var(--good)" label={g.kind === 'income' ? money(v) : g.kind === 'score' ? v.toFixed(1) : Math.round(v).toLocaleString()} />
+              <small className="muted">Reward: {E.rewardText(g)}</small>
+            </div>
+          )
+        })}
+      </div>
+      <p className="muted small-print">New goals arrive every year. Unfinished ones simply expire.</p>
+
+      <h2>Workstations <small className="muted">every desk gets the part · cost scales with staff</small></h2>
+      <div className="research-grid">
+        {PC_PARTS.map(part => {
+          const tier = s.pc[part.id] ?? 1
+          const why = E.partBlocker(s, part.id)
+          return (
+            <div key={part.id} className="card research">
+              <b>{part.name} <small className="muted">tier {tier}/{part.tiers.length}</small></b>
+              <p className="muted">{part.tiers[tier - 1]} · +{Math.round((tier - 1) * part.per * 100)}% {part.boosts}</p>
+              {tier < part.tiers.length
+                ? <button disabled={!!why} title={why ?? ''} onClick={() => act(st => E.upgradePart(st, part.id))}>
+                    {why && why !== 'Not enough cash.' ? why : `${part.tiers[tier]} · ${money(E.partCost(s, tier + 1))}`}
+                  </button>
+                : <span className="tag">Top of the line</span>}
+            </div>
+          )
+        })}
+      </div>
+
+      <h2>Bank</h2>
       <div className="grid2">
         <div className="card">
           <b>Bank loans</b>
@@ -167,14 +201,6 @@ export function CompanyPanel({ s }: { s: State }) {
               return <button key={f} disabled={amt < 1000} onClick={() => act(st => E.takeLoan(st, amt))}>Borrow {money(amt)}</button>
             })}
           </div>
-        </div>
-        <div className="card">
-          <b>Engine licensing</b>
-          <p className="muted">Rent your engine (v{E.engineTier(s)}) to other studios. Only pays while your tech keeps up with the era, and makes rivals stronger.</p>
-          <label className="toggle">
-            <input type="checkbox" checked={s.engineLicensing} onChange={e => act(st => E.setLicensing(st, e.target.checked))} />
-            License engine <small className="muted">{licence ? `~${money(licence)}/wk` : 'engine is behind the times — no buyers'}</small>
-          </label>
         </div>
       </div>
 
@@ -246,8 +272,12 @@ export function HelpPanel() {
       <p>Sequels inherit hype from the original, but must beat its content or reviewers call them more of the same. Shipping entries too close together causes fatigue. Great old games (6+ years) can be remastered for a fraction of the cost.</p>
       <h3>Rivals</h3>
       <p>Rival studios announce games weeks ahead. Launching next to strong releases in the same genre <i>on the same platforms</i> cuts your launch sales, so check the Market tab and time your releases. Rivals publish where the audience is — including your own consoles, if they sell. Year-end awards boost fans and sales. With enough cash you can acquire rivals — they pay dividends and stop competing.</p>
+      <h3>Engines</h3>
+      <p>Research engine tech in six tracks (graphics, audio, AI, physics, networking, tools) in the <b>Engines</b> tab, then build your own engines from it. A build takes a project slot and a tech-heavy team. Reviews judge an engine by what its genre cares about against what the year expects, so a cheap audio-heavy engine can carry a rhythm game. Tools speed up development, and MMOs need Networking 2+. License an engine to rivals for weekly income — it only sells while it's modern.</p>
+      <h3>Workstations, goals & eras</h3>
+      <p>Upgrade every desk's CPU, graphics card, memory, storage, sound card and monitor in the Company tab as new parts come out: each tier gives a small permanent boost. Each year brings three optional goals with rewards. From year 3, market eras (golden ages, crashes, console wars, indie booms…) shift what sells for a year or two.</p>
       <h3>MMOs</h3>
-      <p>MMOs are living worlds. Open server regions and keep each under 85% load. Your live team splits its time between regular patches and one big job: an expansion, an engine upgrade, or one of 18 features like guilds, raids, player housing or cross-play. Worlds on an old engine look dated and attract fewer players, so upgrade as your engine research advances. Run live events (some unlocked by features), and balance monetization against player goodwill. Neglected worlds bleed players.</p>
+      <p>MMOs are living worlds. Open server regions and keep each under 85% load, and upgrade server hardware as new tiers arrive for more players per server and fewer crashes. Your live team splits its time between regular patches and one big job: an expansion, a move to a better engine, or one of 18 features like guilds, raids, player housing or cross-play. Worlds on an old engine look dated and attract fewer players, so move them to new engines as you build them. Run live events (some unlocked by features), and balance monetization against player goodwill. Neglected worlds bleed players.</p>
       <h3>Hardware</h3>
       <p>From year 14 you can research a Hardware lab and build your own console. It takes half a year of R&D; after launch its audience is the units you sell. Price it below cost to grab market share, fill its library with your own games, and collect license fees when rivals publish on it. Successors can be backwards compatible: more expensive, but they inherit half the old library, owners upgrade faster, and old games keep selling.</p>
       <h3>Esports</h3>

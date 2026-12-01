@@ -1,6 +1,6 @@
 // Competing studios: they announce and ship games, crowd your launch windows, win awards, and can be bought.
 import { GENRE_BY_ID, GENRES, RIVALS, TOPICS, type SizeId } from './data'
-import { WEEKS_PER_YEAR, availablePlatforms, clamp, earn, expectedTier, engineTier, log, pick, platformUsers, rand, randomTitle, reputation, spend, week, year } from './core'
+import { WEEKS_PER_YEAR, availablePlatforms, clamp, earn, log, pick, platformUsers, rand, randomTitle, reputation, spend, week, year } from './core'
 import { thirdPartyRelease } from './hardware'
 import type { Award, Game, Release, Rival, State } from './types'
 
@@ -57,7 +57,7 @@ export function competition(s: State, gm: Game) {
 
 export function rivalWeek(s: State) {
   const w = week(s)
-  const licenseBoost = s.engineLicensing ? 0.003 : 0
+  const licenseBoost = s.licensedEngine !== null ? 0.003 : 0
   for (const r of activeRivals(s)) {
     r.skill = clamp(r.skill + 0.0016 + licenseBoost + rand(-0.003, 0.003), 3, 9) // rivals keep pace with rising standards
     if (r.owned) earn(s, subsidiaryIncome(s, r), 'subsidiaries')
@@ -92,15 +92,6 @@ export function acquire(s: State, id: number) {
   spend(s, price, 'other')
   r.owned = true
   log(s, `${s.company} acquired ${r.name}! They will now pay dividends and stop competing with you.`, 'good')
-}
-
-/** Engine licensing pays when your tech is at or ahead of the era — but makes rivals better. */
-export function licensingIncome(s: State) {
-  const tier = engineTier(s)
-  const lead = tier - expectedTier(year(s))
-  if (lead < 0) return 0
-  const buyers = activeRivals(s).filter(r => !r.owned).length
-  return Math.round(400 * tier ** 2 * (1 + 0.1 * (year(s) - 1)) * (1 + lead * 0.5) * buyers)
 }
 
 /** Year-end awards: Game of the Year plus best-in-genre for every genre with releases. */

@@ -1,12 +1,14 @@
 // MMO live operations: servers, the live team's work (patches, expansions, engine upgrades, features),
 // live events, population flows and monetization.
-import { GENRE_BY_ID, MMO_EVENTS, MMO_FEATURE_BY_ID, REGION_BY_ID, type MmoEffects, type MmoFeature } from './data'
-import { clamp, defaultPrice, earn, engineTier, expectedTier, has, inflation, log, platformById, platformUsers, pushCapped, spend, year } from './core'
+import { GENRE_BY_ID, MMO_EVENTS, MMO_FEATURE_BY_ID, REGION_BY_ID, SERVER_TIERS, eraLevel, type MmoEffects, type MmoFeature } from './data'
+import { clamp, defaultPrice, earn, has, inflation, log, platformById, platformUsers, pushCapped, spend, year } from './core'
+import { bestEngine, engineById, engineRef, genreQuality, networkCapacity } from './engines'
 import { contentRate, teamOn } from './staff'
-import type { Game, Mmo, MmoModel, State } from './types'
+import type { EngineRef, Game, Mmo, MmoModel, State } from './types'
 
-export const serverCapacity = (s: State) => (has(s, 'servertech') ? 3750 : 2500)
-export const serverCost = (s: State) => (has(s, 'servertech') ? 3000 : 4000)
+/** Players one server holds: server tech research, the hardware generation and the engine's networking. */
+export const serverCapacity = (s: State, m: Mmo) => (has(s, 'servertech') ? 3750 : 2500) * (1 + 0.3 * (m.serverTier - 1)) * networkCapacity(m.engine.levels)
+export const serverCost = (s: State, m: Mmo) => (has(s, 'servertech') ? 3000 : 4000) * (1 + 0.12 * (m.serverTier - 1))
 export const CONCURRENCY = 0.25
 export const patchNeed = (m: Mmo) => 60 + m.expansions * 20
 export const totalServers = (m: Mmo) => Object.values(m.regions).reduce((a, b) => a + b, 0)
@@ -14,9 +16,9 @@ export const totalServers = (m: Mmo) => Object.values(m.regions).reduce((a, b) =
 export const coverage = (m: Mmo) => Object.keys(m.regions).reduce((sum, r) => sum + REGION_BY_ID[r].share, 0)
 /** Players connect to their own region if it is open, otherwise they spread over open regions (with lag). */
 export const regionPlayers = (m: Mmo, r: string) => (m.players * REGION_BY_ID[r].share) / Math.max(0.01, coverage(m))
-export const regionLoad = (s: State, m: Mmo, r: string) => (regionPlayers(m, r) * CONCURRENCY) / Math.max(1, (m.regions[r] ?? 0) * serverCapacity(s))
+export const regionLoad = (s: State, m: Mmo, r: string) => (regionPlayers(m, r) * CONCURRENCY) / Math.max(1, (m.regions[r] ?? 0) * serverCapacity(s, m))
 export const regionCost = (s: State, r: string) => Math.round(REGION_BY_ID[r].cost * inflation(s))
-export const serversNeeded = (s: State, m: Mmo, r: string) => Math.max(1, Math.ceil((regionPlayers(m, r) * CONCURRENCY) / serverCapacity(s) / 0.85))
+export const serversNeeded = (s: State, m: Mmo, r: string) => Math.max(1, Math.ceil((regionPlayers(m, r) * CONCURRENCY) / serverCapacity(s, m) / 0.85))
 
 // ---------- features & engine ----------
 const ZERO: Required<MmoEffects> = { sat: 0, churn: 0, joins: 0, potential: 0, shop: 0, revenue: 0, decay: 0, wom: 0, pain: 0, returning: 0, viewers: 0 }
@@ -26,8 +28,8 @@ export function mmoMods(m: Mmo): Required<MmoEffects> {
   for (const id of m.features) for (const [k, v] of Object.entries(MMO_FEATURE_BY_ID[id]?.fx ?? {})) out[k as keyof MmoEffects] += v ?? 0
   return out
 }
-/** How many engine generations behind the era this world is (negative = ahead). */
-export const engineGap = (s: State, m: Mmo) => expectedTier(year(s)) - m.engine
+/** How far the world's engine sits behind what the era expects for its genre (negative = ahead). */
+export const engineGap = (s: State, gm: Game) => eraLevel(year(s)) - genreQuality(gm.mmo!.engine.levels, gm.genre)
 const engineSat = (gap: number) => (gap > 0 ? -Math.min(20, gap * 6) : Math.min(3, -gap * 3))
 const engineReach = (gap: number) => (gap > 0 ? Math.max(0.5, 1 - gap * 0.1) : 1)
 
@@ -37,20 +39,20 @@ export function mmoPotential(s: State, gm: Game) {
   const reach = m.model === 'f2p' ? 2.5 : m.model === 'b2p' ? 1.3 : 1
   const franchise = gm.entry > 1 ? 1.15 : 1
   const lag = coverage(m) + 0.5 * (1 - coverage(m)) // unserved regions still play, but far fewer of them
-  const extras = (1 + mmoMods(m).potential) * engineReach(engineGap(s, m))
+  const extras = (1 + mmoMods(m).potential) * engineReach(engineGap(s, gm))
   return users * GENRE_BY_ID[gm.genre].mmoFit * 0.06 * (gm.userScore / 10) ** 3 * reach * franchise * lag * extras
 }
 
-export function launchMmo(s: State, gm: Game, model: MmoModel, engine = engineTier(s)): Mmo {
+export function launchMmo(s: State, gm: Game, model: MmoModel, engine: EngineRef = engineRef(bestEngine(s, gm.genre, true))): Mmo {
   const m: Mmo = {
     model, subPrice: 15, shop: model === 'f2p' ? 0.4 : 0.1, players: 0, lapsed: 0, peak: 0, regions: { na: 1 },
     freshness: 100, satisfaction: 70, content: 0, patchNo: 0, work: null, focus: 0.7, expansions: 0,
-    engine, features: [], cooldowns: {}, online: true, weeksLive: 0, history: [], lastLoad: 0,
+    engine, serverTier: 1, features: [], cooldowns: {}, online: true, weeksLive: 0, history: [], lastLoad: 0,
   }
   gm.mmo = m
   m.players = Math.round(mmoPotential(s, gm) * 0.15 * (1 + gm.hype / 50) + s.fans * 0.1)
   m.regions.na = serversNeeded(s, m, 'na')
-  spend(s, m.regions.na * serverCost(s) * 2, 'servers') // initial hardware
+  spend(s, m.regions.na * serverCost(s, m) * 2, 'servers') // initial hardware
   return m
 }
 
@@ -83,12 +85,13 @@ function completeWork(s: State, gm: Game) {
     }
     log(s, `Expansion ${m.expansions} for "${gm.name}" launched! ${back.toLocaleString()} lapsed players return.`, 'good')
   } else if (w.kind === 'engine') {
-    m.engine = Math.max(m.engine, w.target ?? m.engine)
+    const e = engineById(s, w.target)
+    if (e) m.engine = engineRef(e)
     m.freshness = Math.min(100, m.freshness + 25)
     m.satisfaction = Math.min(100, m.satisfaction + 10)
     gm.userScore = clamp(gm.userScore + 0.3, 1, Math.max(gm.userScore, Math.min(10, gm.score + 1.5)))
     const back = bringBack(m, 0.15)
-    log(s, `"${gm.name}" now runs on engine v${m.engine}. ${back.toLocaleString()} players come back to see the new look.`, 'good')
+    log(s, `"${gm.name}" now runs on the ${m.engine.name} engine. ${back.toLocaleString()} players come back to see the new look.`, 'good')
   } else if (w.id) {
     m.features.push(w.id)
     m.freshness = Math.min(100, m.freshness + 10)
@@ -128,7 +131,7 @@ export function mmoWeek(s: State, gm: Game) {
     const load = regionLoad(s, m, r)
     m.lastLoad = Math.max(m.lastLoad, load)
     serverQ += (REGION_BY_ID[r].share / cover) * (load <= 0.85 ? 1 : clamp(1 - (load - 0.85) * 1.5, 0, 1))
-    if (load > 1.3 && Math.random() < 0.5) {
+    if (load > 1.3 + 0.05 * (m.serverTier - 1) && Math.random() < 0.5) {
       outage = true
       log(s, `"${gm.name}" ${REGION_BY_ID[r].name} servers crashed under load! Players are furious.`, 'bad')
     }
@@ -138,7 +141,7 @@ export function mmoWeek(s: State, gm: Game) {
   // satisfaction drifts towards a target built from the live-ops levers
   const bugQ = 1 - Math.min(1, (gm.bugs / Math.max(1, gm.points)) * 3)
   const target = 100 * (0.3 * (m.freshness / 100) + 0.25 * serverQ + 0.1 * bugQ + 0.15 * (1 - Math.min(1, monetizationPain(m))) + 0.2 * gm.userScore / 10)
-    + (has(s, 'anticheat') ? 5 : 0) - (outage ? 15 : 0) - lagPenalty + mods.sat + engineSat(engineGap(s, m))
+    + (has(s, 'anticheat') ? 5 : 0) - (outage ? 15 : 0) - lagPenalty + mods.sat + engineSat(engineGap(s, gm)) + 1.5 * (m.serverTier - 1)
   m.satisfaction = clamp(m.satisfaction + (target - m.satisfaction) * 0.25, 0, 100)
 
   // population flows
@@ -169,7 +172,7 @@ export function mmoWeek(s: State, gm: Game) {
   earn(s, revenue, 'mmo')
   gm.revenue += revenue
   pushCapped(gm.history, Math.round(revenue))
-  spend(s, totalServers(m) * serverCost(s), 'servers')
+  spend(s, totalServers(m) * serverCost(s, m), 'servers')
 }
 
 // ---------- actions ----------
@@ -180,7 +183,7 @@ export function setServers(s: State, id: number, region: string, n: number) {
   n = clamp(Math.round(n), 1, 9999)
   const cur = m.regions[region]
   if (n > cur) {
-    const cost = (n - cur) * serverCost(s) * 2
+    const cost = (n - cur) * serverCost(s, m) * 2
     if (s.cash < cost) return
     spend(s, cost, 'servers')
   }
@@ -191,7 +194,7 @@ export function openRegion(s: State, id: number, region: string) {
   const gm = mmoOf(s, id)
   const m = gm?.mmo
   if (!gm || !m || m.regions[region] !== undefined || !REGION_BY_ID[region]) return
-  const cost = regionCost(s, region) + 2 * serverCost(s) * 2
+  const cost = regionCost(s, region) + 2 * serverCost(s, m) * 2
   if (s.cash < cost) return
   spend(s, cost, 'servers')
   m.regions[region] = 2
@@ -219,19 +222,39 @@ export function startExpansion(s: State, id: number) {
   log(s, `Work begins on expansion ${gm.mmo!.expansions + 1} for "${gm.name}".`)
 }
 
-/** Upgrading moves the world to your newest engine; cost and effort grow with the jump. */
-export function engineUpgrade(s: State, m: Mmo) {
-  const target = engineTier(s)
-  const jump = target - m.engine
-  return jump > 0 ? { target, jump, cost: Math.round(1.5e5 * jump * (1 + 0.05 * (year(s) - 1))), need: 80 + 40 * jump } : null
+/** Upgrading moves the world to the engine that suits its genre best; cost and effort grow with the jump. */
+export function engineUpgrade(s: State, gm: Game) {
+  const m = gm.mmo!
+  const best = bestEngine(s, gm.genre, true)
+  const gain = genreQuality(best.levels, gm.genre) - genreQuality(m.engine.levels, gm.genre)
+  if (best.id === m.engine.id || gain < 0.25 || best.levels.network < 2) return null
+  const jump = Math.max(1, Math.round(gain))
+  return { target: best, gain, cost: Math.round(1.5e5 * jump * (1 + 0.05 * (year(s) - 1))), need: 80 + 40 * jump }
 }
 export function startEngineUpgrade(s: State, id: number) {
   const gm = mmoOf(s, id)
-  const up = gm && engineUpgrade(s, gm.mmo!)
+  const up = gm && engineUpgrade(s, gm)
   if (!gm || !up || gm.mmo!.work || s.cash < up.cost) return
   spend(s, up.cost, 'production')
-  gm.mmo!.work = { kind: 'engine', target: up.target, progress: 0, need: up.need }
-  log(s, `"${gm.name}" is being moved to engine v${up.target}.`)
+  gm.mmo!.work = { kind: 'engine', target: up.target.id, progress: 0, need: up.need }
+  log(s, `"${gm.name}" is being moved to the ${up.target.name} engine.`)
+}
+
+// server hardware generations
+export function serverUpgrade(s: State, gm: Game) {
+  const m = gm.mmo!
+  const next = SERVER_TIERS[m.serverTier] // tiers are 1-based; index = next tier
+  if (!next) return null
+  const cost = Math.round(totalServers(m) * (has(s, 'servertech') ? 3000 : 4000) * 3 * (m.serverTier + 1) * (1 + 0.03 * (year(s) - 1)))
+  return { tier: m.serverTier + 1, name: next.name, year: next.year, cost, blocked: year(s) < next.year ? `Available in year ${next.year}` : s.cash < cost ? 'Not enough cash' : null }
+}
+export function upgradeServers(s: State, id: number) {
+  const gm = mmoOf(s, id)
+  const up = gm && serverUpgrade(s, gm)
+  if (!gm || !up || up.blocked) return
+  spend(s, up.cost, 'servers')
+  gm.mmo!.serverTier = up.tier
+  log(s, `"${gm.name}" moved to ${up.name}: more players per server and fewer crashes.`, 'good')
 }
 
 export const featureCost = (s: State, f: MmoFeature) => Math.round(f.cost * (1 + 0.05 * (year(s) - 1)))
@@ -257,8 +280,8 @@ export function cancelWork(s: State, id: number) {
   const gm = mmoOf(s, id)
   if (gm?.mmo?.work) { gm.mmo.work = null; log(s, `Work on "${gm.name}" was shelved.`) }
 }
-export const workLabel = (w: NonNullable<Mmo['work']>) =>
-  w.kind === 'expansion' ? 'Expansion' : w.kind === 'engine' ? `Engine v${w.target} upgrade` : MMO_FEATURE_BY_ID[w.id!]?.name ?? 'Feature'
+export const workLabel = (s: State, w: NonNullable<Mmo['work']>) =>
+  w.kind === 'expansion' ? 'Expansion' : w.kind === 'engine' ? `Move to ${engineById(s, w.target)?.name ?? 'new engine'}` : MMO_FEATURE_BY_ID[w.id!]?.name ?? 'Feature'
 
 // live events
 export const liveEventCost = (s: State, gm: Game, eventId: string) => {

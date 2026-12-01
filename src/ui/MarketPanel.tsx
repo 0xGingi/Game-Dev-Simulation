@@ -21,6 +21,7 @@ export function MarketPanel({ s }: { s: State }) {
 
   return (
     <div>
+      {s.era && <p className="hint"><b>{s.era.name}</b> · {s.era.desc} <small className="muted">~{Math.max(1, s.era.until - w)} weeks left</small></p>}
       <h2>Platforms <small className="muted">buying audience</small></h2>
       {plats.map(({ p, users }) => (
         <div key={p.id} className="mini-row wide">

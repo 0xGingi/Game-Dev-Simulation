@@ -132,8 +132,28 @@ export const PLATFORMS: Platform[] = [
     aff: { adventure: 1, action: 1, puzzle: 0.9, rpg: 0.9, racing: 0.9 } },
   { id: 'cloud', name: 'Gridcloud', release: 26, retire: null, peak: 3e7, growth: 0.1, spend: 0.8, license: 2e5, mmo: true, color: '#76a5af',
     aff: { action: 0.9, shooter: 0.9, rpg: 0.9, strategy: 0.8, adventure: 0.8 } },
-  { id: 'nova4', name: 'Nova Station IV', release: 30, retire: null, peak: 5e7, growth: 0.02, spend: 1, license: 3e5, mmo: true, color: '#20124d',
+  { id: 'nova4', name: 'Nova Station IV', release: 30, retire: 39, peak: 5e7, growth: 0.02, spend: 1, license: 3e5, mmo: true, color: '#20124d',
     aff: { action: 1, shooter: 1, racing: 1, rpg: 1, adventure: 0.9, strategy: 0.6 } },
+  { id: 'pocket3', name: 'PocketPal Duo', release: 24, retire: 33, peak: 22e6, growth: 0, spend: 0.9, license: 8e4, mmo: false, color: '#d5a6bd',
+    aff: { platformer: 1, rpg: 1, puzzle: 1, rhythm: 0.9, action: 0.9, roguelike: 0.9, visualnovel: 0.8, shooter: 0.4 } },
+  { id: 'boxermini', name: 'Boxer Mini', release: 25, retire: 31, peak: 6e6, growth: 0, spend: 1, license: 3e4, mmo: false, color: '#ea9999',
+    aff: { platformer: 1, puzzle: 1, action: 0.9, racing: 0.9, fighting: 0.9, rpg: 0.6, sandbox: 0.3, survival: 0.3 } },
+  { id: 'lumen', name: 'Lumen VR', release: 27, retire: null, peak: 8e6, growth: 0.15, spend: 1, license: 1.5e5, mmo: false, color: '#a2c4c9',
+    aff: { shooter: 1, rhythm: 1, simulation: 1, sports: 0.9, action: 0.8, puzzle: 0.8, adventure: 0.7, strategy: 0.4, visualnovel: 0.4 } },
+  { id: 'kestrel3', name: 'Kestrel Wave', release: 31, retire: 41, peak: 3e7, growth: 0, spend: 1, license: 2e5, mmo: false, color: '#f6b26b',
+    aff: { adventure: 1, platformer: 1, action: 1, sports: 0.9, rhythm: 0.9, fighting: 0.9, puzzle: 0.9 } },
+  { id: 'orbitfold', name: 'Orbit Fold', release: 33, retire: null, peak: 6e7, growth: 0.06, spend: 0.25, license: 4e4, mmo: true, color: '#76c7a8',
+    aff: { strategy: 0.9, rpg: 0.9, puzzle: 0.9, simulation: 0.9, visualnovel: 0.9, roguelike: 0.8, rhythm: 0.8, sandbox: 0.8, shooter: 0.5 } },
+  { id: 'cloud2', name: 'Gridcloud Infinite', release: 35, retire: null, peak: 6e7, growth: 0.08, spend: 0.8, license: 3e5, mmo: true, color: '#9fc5e8',
+    aff: { shooter: 0.9, rpg: 0.9, survival: 0.9, sandbox: 0.9, action: 0.9, strategy: 0.8, adventure: 0.8 } },
+  { id: 'nova5', name: 'Nova Station V', release: 38, retire: 47, peak: 6e7, growth: 0, spend: 1, license: 4e5, mmo: true, color: '#3d2b8f',
+    aff: { action: 1, shooter: 1, racing: 1, rpg: 1, fighting: 1, sports: 1, stealth: 1, adventure: 0.9, strategy: 0.6 } },
+  { id: 'pocket4', name: 'PocketPal Halo', release: 40, retire: 49, peak: 3e7, growth: 0, spend: 0.9, license: 1.2e5, mmo: false, color: '#c27ba0',
+    aff: { platformer: 1, rpg: 1, puzzle: 1, rhythm: 1, roguelike: 0.9, action: 0.9, visualnovel: 0.9 } },
+  { id: 'lumen2', name: 'Lumen VR 2', release: 42, retire: null, peak: 2e7, growth: 0.1, spend: 1, license: 2.5e5, mmo: true, color: '#76a5af',
+    aff: { shooter: 1, rhythm: 1, simulation: 1, sports: 1, action: 0.9, adventure: 0.8, survival: 0.8 } },
+  { id: 'nova6', name: 'Nova Station VI', release: 46, retire: null, peak: 7e7, growth: 0.02, spend: 1, license: 5e5, mmo: true, color: '#20124d',
+    aff: { action: 1, shooter: 1, racing: 1, rpg: 1, fighting: 1, sports: 1, stealth: 1, survival: 1, adventure: 0.9 } },
 ]
 
 export type SizeId = 'small' | 'medium' | 'large' | 'aaa' | 'mmo'
@@ -165,6 +185,46 @@ export const OFFICES: Office[] = [
   { name: 'Tower', cap: 24, slots: 8, projects: 4, rent: 35000, cost: 6e6, wall: '#455a64', floor: '#eceff1' },
 ]
 
+// ---------- engine technology ----------
+export const ENGINE_COMPONENTS = [
+  { id: 'graphics', name: 'Graphics', desc: 'Rendering: how good your games look.' },
+  { id: 'audio', name: 'Audio', desc: 'Sound and music technology.' },
+  { id: 'ai', name: 'AI', desc: 'Smarter enemies, companions and systems.' },
+  { id: 'physics', name: 'Physics', desc: 'Believable worlds, movement and destruction.' },
+  { id: 'network', name: 'Networking', desc: 'Online play. MMOs need level 2+; higher levels fit more players per server.' },
+  { id: 'tools', name: 'Tools', desc: 'Editors and pipelines: each level speeds up development by 2.5%.' },
+] as const
+export const MAX_ENGINE_LEVEL = 10
+/** Year a component level becomes researchable (level 1 is free). */
+export const techYear = (level: number) => (level <= 1 ? 1 : 4 * level - 5)
+/** Component level players expect from new games in a given year. */
+export const eraLevel = (yr: number) => Math.min(MAX_ENGINE_LEVEL, 1 + Math.floor((yr - 1) / 4))
+
+// ---------- studio workstations ----------
+export const PC_PARTS = [
+  { id: 'cpu', name: 'CPU', boosts: 'development speed', per: 0.025, tiers: ['Single-core', 'Dual-core', 'Quad-core', 'Octa-core', '16-core', '64-core', 'Quantum co-processor'] },
+  { id: 'gpu', name: 'Graphics card', boosts: 'graphics & world points', per: 0.05, tiers: ['VGA card', '3D accelerator', 'Shader card', 'Unified GPU', 'Ray-tracing GPU', 'Neural GPU', 'Holo GPU'] },
+  { id: 'ram', name: 'Memory', boosts: 'fewer bugs', per: 0.05, tiers: ['640 KB', '16 MB', '512 MB', '8 GB', '64 GB', '1 TB', 'Persistent memory'] },
+  { id: 'storage', name: 'Storage', boosts: 'research speed', per: 0.06, tiers: ['Floppy drives', 'Hard disk', 'RAID array', 'SSD', 'NVMe', 'Optical crystal', 'DNA storage'] },
+  { id: 'sound', name: 'Sound card', boosts: 'audio points', per: 0.06, tiers: ['PC speaker', 'FM synth', 'Wavetable', 'Surround', 'Studio interface', 'Spatial audio', 'Neural synth'] },
+  { id: 'monitor', name: 'Monitor', boosts: 'gameplay & story points', per: 0.04, tiers: ['Green CRT', 'Color CRT', 'Flat CRT', 'LCD', 'Ultrawide', 'OLED pair', 'Holo display'] },
+] as const
+export const pcTierYear = (tier: number) => 1 + (tier - 1) * 5
+
+// ---------- MMO server hardware ----------
+export const SERVER_TIERS = ['Tower servers', 'Rack servers', 'Blade servers', 'Virtual cluster', 'Cloud autoscale', 'Edge network'].map((name, i) => ({ name, year: 1 + i * 6 }))
+
+// ---------- market eras ----------
+export const MARKET_ERAS = [
+  { id: 'golden', name: 'Golden age', desc: 'Players are buying everything: all game sales +20%.' },
+  { id: 'crash', name: 'Market crash', desc: 'Wallets are tight: all game sales −20%.' },
+  { id: 'consolewar', name: 'Console war', desc: 'Platform holders fight for players: console sales +20%, PC −10%.' },
+  { id: 'indie', name: 'Indie boom', desc: 'Small, bold games are in: small & medium +30%, AAA −10%.' },
+  { id: 'blockbuster', name: 'Blockbuster era', desc: 'Spectacle sells: large & AAA +25%, small −15%.' },
+  { id: 'retro', name: 'Retro craze', desc: 'Nostalgia rules: games 5+ years old sell twice as well.' },
+  { id: 'mobile', name: 'Mobile gold rush', desc: 'Phones everywhere: mobile sales +40%.' },
+] as const
+
 export interface Research {
   id: string
   name: string
@@ -189,12 +249,15 @@ export const RESEARCH: Research[] = [
   { id: 'size:aaa', name: 'AAA production', desc: 'Blockbusters. Needs 6+ developers.', rp: 1500, cash: 3e5, requires: 'size:large', minYear: 10, unlock: { size: 'aaa' } },
   { id: 'netcode', name: 'Netcode', desc: 'Online play foundations. Required for MMOs.', rp: 600, cash: 5e4, minYear: 7 },
   { id: 'size:mmo', name: 'MMO development', desc: 'Persistent online worlds with live operations. Needs 5+ developers.', rp: 2500, cash: 5e5, requires: 'netcode', minYear: 9, unlock: { size: 'mmo' } },
-  { id: 'engine:2', name: 'Engine v2', desc: 'Better tech: raises review ceiling.', rp: 180, cash: 2e4, minYear: 3 },
-  { id: 'engine:3', name: 'Engine v3', desc: 'Better tech: raises review ceiling.', rp: 600, cash: 8e4, minYear: 8, requires: 'engine:2' },
-  { id: 'engine:4', name: 'Engine v4', desc: 'Better tech: raises review ceiling.', rp: 1500, cash: 3e5, minYear: 13, requires: 'engine:3' },
-  { id: 'engine:5', name: 'Engine v5', desc: 'Better tech: raises review ceiling.', rp: 3000, cash: 8e5, minYear: 18, requires: 'engine:4' },
-  { id: 'engine:6', name: 'Engine v6', desc: 'Better tech: raises review ceiling.', rp: 5400, cash: 2e6, minYear: 23, requires: 'engine:5' },
-  { id: 'engine:7', name: 'Engine v7', desc: 'Better tech: raises review ceiling.', rp: 9000, cash: 5e6, minYear: 28, requires: 'engine:6' },
+  // engine technology: one track per component; you then build engines from what you've researched
+  ...ENGINE_COMPONENTS.flatMap(c => Array.from({ length: MAX_ENGINE_LEVEL - 1 }, (_, i): Research => {
+    const level = i + 2
+    return {
+      id: `tech:${c.id}:${level}`, name: `${c.name} ${level}`, desc: `${c.desc} Lets you build engines with ${c.name} level ${level}.`,
+      rp: Math.round(40 * level ** 2), cash: 5000 * level ** 2, minYear: techYear(level),
+      requires: level > 2 ? `tech:${c.id}:${level - 1}` : c.id === 'network' ? 'netcode' : undefined,
+    }
+  })),
   { id: 'analytics', name: 'Player analytics', desc: 'Shows live genre-fit and topic-combo ratings while planning.', rp: 250, cash: 1e4 },
   { id: 'qa', name: 'QA department', desc: 'Developers create 30% fewer bugs.', rp: 400, cash: 3e4 },
   { id: 'marketing:tv', name: 'TV advertising', desc: 'Unlocks TV ad campaigns.', rp: 240, cash: 1e4, minYear: 4 },
@@ -203,7 +266,7 @@ export const RESEARCH: Research[] = [
   { id: 'servertech', name: 'Server tech', desc: 'MMO servers hold 50% more players and cost 25% less.', rp: 1200, cash: 2e5, requires: 'netcode' },
   { id: 'liveops', name: 'Live-ops tooling', desc: 'Live teams produce MMO content 50% faster.', rp: 1000, cash: 1.5e5, requires: 'size:mmo' },
   { id: 'esports', name: 'Esports leagues', desc: 'Run professional leagues for competitive games (Action, Shooter, Strategy, Racing).', rp: 1000, cash: 1.5e5, minYear: 8 },
-  { id: 'hardware', name: 'Hardware lab', desc: 'Design and launch your own game console.', rp: 6000, cash: 2e6, minYear: 14, requires: 'engine:4' },
+  { id: 'hardware', name: 'Hardware lab', desc: 'Design and launch your own game console.', rp: 6000, cash: 2e6, minYear: 14, requires: 'tech:graphics:4' },
   { id: 'anticheat', name: 'Anti-cheat & moderation', desc: 'MMO base churn reduced and satisfaction up.', rp: 800, cash: 1e5, requires: 'size:mmo' },
 ]
 

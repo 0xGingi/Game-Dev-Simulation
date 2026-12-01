@@ -36,9 +36,10 @@ export interface Mmo {
   patchNo: number
   /** The one big thing the live team is building (expansion, engine upgrade or feature). */
   work: null | { kind: 'expansion' | 'engine' | 'feature'; id?: string; target?: number; progress: number; need: number }
+  serverTier: number // server hardware generation (1 = tower servers)
   focus: number // share of the live team's output going to `work` (rest goes to patches)
   expansions: number
-  engine: number // engine version the world runs on
+  engine: EngineRef // engine the world runs on
   features: string[]
   cooldowns: Record<string, number> // weeks until each live event can run again
   online: boolean
@@ -89,6 +90,23 @@ export interface Console {
   thirdParty: number // rival games released on it
 }
 
+/** Engine component levels (Graphics, Audio, AI, Physics, Networking, Tools). */
+export type EngineLevels = Record<'graphics' | 'audio' | 'ai' | 'physics' | 'network' | 'tools', number>
+export interface Engine { id: number; name: string; levels: EngineLevels; built: number }
+/** The engine a project or world is built on (a snapshot, so later engine builds don't change it). */
+export interface EngineRef { id: number; name: string; levels: EngineLevels }
+
+export interface Goal {
+  id: string
+  text: string
+  kind: 'score' | 'income' | 'fans' | 'games' | 'research' | 'players' | 'contracts'
+  target: number
+  reward: { cash?: number; fans?: number; rp?: number }
+  done: boolean
+}
+
+export interface MarketEra { id: string; name: string; desc: string; until: number }
+
 export interface Project {
   id: number
   name: string
@@ -103,11 +121,12 @@ export interface Project {
   bugs: number
   hype: number
   crunch: boolean
-  engineTier: number
+  engine: EngineRef
+  build: null | { name: string; levels: EngineLevels; need: number } // set when the project is building an engine
   mmoModel: MmoModel
   cost: number
   startDay: number
-  kind: 'new' | 'sequel' | 'remaster' | 'contract'
+  kind: 'new' | 'sequel' | 'remaster' | 'contract' | 'engine'
   ref: number | null // original game for sequels/remasters
   crunchWeeks: number
   contract: ContractJob | null
@@ -254,7 +273,11 @@ export interface State {
   eventCooldown: number
   loans: Loan[]
   perks: string[]
-  engineLicensing: boolean
+  licensedEngine: number | null // engine rented to rivals
+  engines: Engine[]
+  pc: Record<string, number> // workstation part tiers
+  goals: { year: number; base: { income: number; games: number; research: number; contracts: number }; list: Goal[] }
+  era: MarketEra | null
   layout: Layout
   tutorial: number // current tutorial step, -1 when finished or skipped
 }

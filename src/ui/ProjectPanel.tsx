@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { AREAS, GENRE_BY_ID, MARKETING, SIZE_BY_ID, TOPIC_BY_ID, type Area, type SizeId } from '../sim/data'
+import { AREAS, ENGINE_COMPONENTS, GENRE_BY_ID, MARKETING, SIZE_BY_ID, TOPIC_BY_ID, type Area, type SizeId } from '../sim/data'
 import * as E from '../sim/engine'
 import type { ContractOffer, Employee, MmoModel, Project, State } from '../sim/types'
 import { act } from '../store'
@@ -40,7 +40,7 @@ function assignmentLabel(s: State, e: Employee) {
 }
 
 /** Pick who works on a project. Defaults to the idle bench. */
-function TeamPicker({ s, team, setTeam, ideal }: { s: State; team: number[]; setTeam: (t: number[]) => void; ideal?: number }) {
+export function TeamPicker({ s, team, setTeam, ideal }: { s: State; team: number[]; setTeam: (t: number[]) => void; ideal?: number }) {
   const toggle = (id: number) => setTeam(team.includes(id) ? team.filter(x => x !== id) : [...team, id])
   return (
     <fieldset>
@@ -90,6 +90,7 @@ function Planner({ s, preset, clearPreset, onDone }: { s: State; preset: Preset 
   const [alloc, setAlloc] = useState(() => (ref ? Object.fromEntries(AREAS.map(a => [a, GENRE_BY_ID[ref.genre].ideal[a] * 100])) as Record<Area, number> : even()))
   const [mmoModel, setMmoModel] = useState<MmoModel>('sub')
   const [publisher, setPublisher] = useState<string>('')
+  const [engineId, setEngineId] = useState<number | null>(null)
   const [team, setTeam] = useState<number[]>(() => benchIds(s))
   const [err, setErr] = useState<string | null>(null)
 
@@ -98,7 +99,9 @@ function Planner({ s, preset, clearPreset, onDone }: { s: State; preset: Preset 
     name, topic, genre, size: preset?.kind === 'remaster' && ref ? ref.size : size,
     platforms: platforms.filter(id => plats.some(p => p.id === id)), alloc, mmoModel,
     kind: preset?.kind ?? 'new', ref: ref?.id ?? null, publisher: publisher || null, team,
+    engineId: engineId ?? E.bestEngine(s, genre, size === 'mmo').id,
   }
+  const era = E.eraLevel(E.year(s))
   const pubs = E.publishersFor(s, spec.size)
   const deal = pubs.find(p => p.id === publisher)
   const cost = E.projectCost(s, spec)
@@ -145,6 +148,15 @@ function Planner({ s, preset, clearPreset, onDone }: { s: State; preset: Preset 
         <label className="grow">Size
           <Select<SizeId> value={spec.size} onChange={setSize} disabled={preset?.kind === 'remaster'}
             options={sizes.map(z => ({ value: z, label: SIZE_BY_ID[z].name, hint: `${SIZE_BY_ID[z].minTeam}+ developers · ideal team ${SIZE_BY_ID[z].idealTeam}` }))} />
+        </label>
+      </div>
+      <div className="row">
+        <label className="grow">Engine
+          <Select value={String(spec.engineId)} onChange={v => setEngineId(+v)}
+            options={[...s.engines].reverse().map(en => {
+              const q = E.genreQuality(en.levels, genre)
+              return { value: String(en.id), label: en.name, hint: hintOf([`${q.toFixed(1)} for ${GENRE_BY_ID[genre].name} (era expects ${era})`, q < era - 0.5 && 'dated', spec.size === 'mmo' && en.levels.network < 2 && 'no MMO netcode', `tools +${Math.round((E.toolsSpeed(en.levels) - 1) * 100)}% speed`]) }
+            })} />
         </label>
       </div>
       <RivalWatch s={s} genre={genre} />
@@ -237,15 +249,17 @@ function ContractProgress({ s, p }: { s: State; p: Project }) {
 /** Which engine a project is built on, and the option to move it to the newest one. */
 function EngineRow({ s, p }: { s: State; p: Project }) {
   const up = E.projectEngineUpgrade(s, p)
-  const era = E.expectedTier(E.year(s))
+  const era = E.eraLevel(E.year(s))
+  const q = E.genreQuality(p.engine.levels, p.genre)
+  const dated = q < era - 0.5
   return (
     <div className="engine-row">
       <div className="mini-row"><span>Engine</span>
-        <b className={p.engineTier < era ? 'warn' : ''}>v{p.engineTier} <small className="muted">· this era expects v{era}{p.engineTier < era ? ' — reviews will call it dated' : ''}</small></b>
+        <b className={dated ? 'warn' : ''}>{p.engine.name} <small className="muted">· {q.toFixed(1)} for {GENRE_BY_ID[p.genre].name}, era expects {era}{dated ? ' — reviews will call it dated' : ''}</small></b>
       </div>
       {up && (
-        <button className="small" disabled={s.cash < up.cost} onClick={() => confirm(`Move "${p.name}" to engine v${up.target}? It costs ${money(up.cost)}, sets development back ${Math.round(up.setback * 100)}% and introduces some bugs.`) && act(st => E.upgradeProjectEngine(st, p.id))}>
-          <Icon name="sparkle" size={14} /> Move to engine v{up.target} <small>{money(up.cost)} · −{Math.round(up.setback * 100)}% progress</small>
+        <button className="small" disabled={s.cash < up.cost} onClick={() => confirm(`Move "${p.name}" to ${up.target.name}? It costs ${money(up.cost)}, sets development back ${Math.round(up.setback * 100)}% and introduces some bugs.`) && act(st => E.upgradeProjectEngine(st, p.id))}>
+          <Icon name="sparkle" size={14} /> Move to {up.target.name} <small>+{up.gain.toFixed(1)} · {money(up.cost)} · −{Math.round(up.setback * 100)}% progress</small>
         </button>
       )}
     </div>
@@ -259,6 +273,18 @@ function ProjectDetail({ s, p }: { s: State; p: Project }) {
   const pts = AREAS.reduce((sum, a) => sum + p.points[a], 0)
   const maxPt = Math.max(1, ...AREAS.map(a => p.points[a]))
   const ref = p.ref !== null ? s.games.find(g => g.id === p.ref) : undefined
+  if (p.build) return (
+    <div className="progress-panel">
+      <p className="muted">Building a custom engine · {E.COMPONENT_IDS.map(c => `${ENGINE_COMPONENTS.find(x => x.id === c)!.name} ${p.build!.levels[c]}`).join(' · ')}</p>
+      <p className="muted">~{Number.isFinite(left) ? Math.ceil(left / 7) : '∞'} weeks left at this team size. Tech skill matters most.</p>
+      <h3>Team</h3>
+      <TeamRow s={s} p={p} />
+      {!team.length && <p className="error">Nobody is working on this — the engine is stalled.</p>}
+      <div className="row end">
+        <button className="danger ghost" onClick={() => confirm('Scrap this engine? The money spent is lost.') && act(st => E.cancelProject(st, p.id))}>Scrap engine</button>
+      </div>
+    </div>
+  )
   if (p.contract) return (
     <div className="progress-panel">
       <ContractProgress s={s} p={p} />
@@ -322,7 +348,7 @@ function ProjectDetail({ s, p }: { s: State; p: Project }) {
 }
 
 function ProjectCard({ s, p, open, onToggle }: { s: State; p: Project; open: boolean; onToggle: () => void }) {
-  const label = p.contract ? `Contract · ${Math.round(p.progress * 100)}%` : p.phase === 'dev' ? `${Math.round(p.progress * 100)}%` : `Polishing · ${Math.round(p.bugs)} bugs`
+  const label = p.build ? `Engine · ${Math.round(p.progress * 100)}%` : p.contract ? `Contract · ${Math.round(p.progress * 100)}%` : p.phase === 'dev' ? `${Math.round(p.progress * 100)}%` : `Polishing · ${Math.round(p.bugs)} bugs`
   return (
     <div className={`card project ${open ? 'open' : ''}`}>
       <button className="project-head" onClick={onToggle} aria-expanded={open}>
@@ -330,7 +356,7 @@ function ProjectCard({ s, p, open, onToggle }: { s: State; p: Project; open: boo
           <b>{p.name}</b>
           <small className="muted"> · {E.projectTeam(s, p).length} people{p.crunch && <> · <Icon name="fire" size={13} /> crunch</>}</small>
         </span>
-        <span className={`phase ${p.contract ? 'contract' : p.phase}`}>{label}</span>
+        <span className={`phase ${p.contract || p.build ? 'contract' : p.phase}`}>{label}</span>
       </button>
       <Bar value={p.progress} max={1} color={p.contract ? 'var(--ok)' : 'var(--good)'} />
       {open && <ProjectDetail s={s} p={p} />}

@@ -32,7 +32,7 @@ export const STEPS: Step[] = [
   },
   {
     title: 'Research new things', tab: 'Research',
-    body: 'Making games earns research points (RP) — your first game should cover a new topic, which costs 8 RP. Spend them in the Research tab on topics, genres, bigger games and better engines. Staff assigned to Research earn RP much faster.',
+    body: 'Making games earns research points (RP) — your first game should cover a new topic, which costs 8 RP. Spend them in the Research tab on topics, genres and bigger games, and in the Engines tab on better engine tech. Staff assigned to Research earn RP much faster.',
     done: s => s.research.length > 0,
     optional: true,
   },

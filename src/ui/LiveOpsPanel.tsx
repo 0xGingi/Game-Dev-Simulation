@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { MMO_EVENTS, MMO_FEATURES, REGIONS, type MmoEffects } from '../sim/data'
+import { MMO_EVENTS, MMO_FEATURES, REGIONS, SERVER_TIERS, type MmoEffects } from '../sim/data'
 import * as E from '../sim/engine'
 import type { Game, State } from '../sim/types'
 import { act } from '../store'
@@ -34,8 +34,8 @@ function fxText(fx: MmoEffects) {
 function Overview({ s, g }: { s: State; g: Game }) {
   const m = g.mmo!
   const team = s.employees.filter(e => e.assignment === `live:${g.id}`)
-  const upkeep = E.totalServers(m) * E.serverCost(s) + team.reduce((sum, e) => sum + e.salary, 0)
-  const gap = E.engineGap(s, m)
+  const upkeep = E.totalServers(m) * E.serverCost(s, m) + team.reduce((sum, e) => sum + e.salary, 0)
+  const gap = E.engineGap(s, g)
   const loadColor = m.lastLoad > 1 ? 'var(--bad)' : m.lastLoad > 0.85 ? 'var(--ok)' : 'var(--good)'
   return (
     <>
@@ -57,10 +57,10 @@ function Overview({ s, g }: { s: State; g: Game }) {
           </div>
           <h4>Engine</h4>
           <p className={gap > 0 ? 'error' : 'muted'}>
-            Runs on engine v{m.engine}. {gap > 0 ? `${gap} generation${gap > 1 ? 's' : ''} behind the era — players notice, and fewer new ones try it.` : 'Looks modern for its era.'}
+            Runs on {m.engine.name} ({E.genreQuality(m.engine.levels, g.genre).toFixed(1)} for this genre, era expects {E.eraLevel(E.year(s))}). {gap > 0.5 ? 'Behind the times — players notice, and fewer new ones try it.' : 'Looks modern for its era.'}
           </p>
           <h4>Live team</h4>
-          <p className="muted">{team.length ? `${team.length} people · ${m.work ? `building ${E.workLabel(m.work)}` : 'all hands on patches'}` : 'Nobody is assigned — the world will go stale.'}</p>
+          <p className="muted">{team.length ? `${team.length} people · ${m.work ? `building ${E.workLabel(s, m.work)}` : 'all hands on patches'}` : 'Nobody is assigned — the world will go stale.'}</p>
         </div>
       </div>
     </>
@@ -72,7 +72,7 @@ function Development({ s, g }: { s: State; g: Game }) {
   const team = s.employees.filter(e => e.assignment === `live:${g.id}`)
   const idle = s.employees.filter(e => e.assignment === 'idle' && !e.away)
   const rate = team.filter(e => !e.away).reduce((sum, e) => sum + E.contentRate(s, e), 0)
-  const up = E.engineUpgrade(s, m)
+  const up = E.engineUpgrade(s, g)
   const eta = E.workEta(s, g)
   return (
     <>
@@ -102,7 +102,7 @@ function Development({ s, g }: { s: State; g: Game }) {
       {m.work ? (
         <div className="card">
           <div className="row between">
-            <b>{E.workLabel(m.work)}</b>
+            <b>{E.workLabel(s, m.work)}</b>
             <button className="ghost danger" onClick={() => confirm('Shelve this work? Progress and money spent are lost.') && act(st => E.cancelWork(st, g.id))}>Shelve</button>
           </div>
           <Bar value={m.work.progress} max={m.work.need} color="var(--hype)" label={`${Math.round(m.work.progress)}/${m.work.need}`} />
@@ -119,8 +119,8 @@ function Development({ s, g }: { s: State; g: Game }) {
         <div className="card research">
           <b><Icon name="sparkle" /> Engine upgrade</b>
           {up
-            ? <p className="muted">Move from v{m.engine} to v{up.target}: modern visuals, happier players and a wave of returning ones. {up.need} content points.</p>
-            : <p className="muted">Already on your newest engine (v{m.engine}). Research a better engine to upgrade.</p>}
+            ? <p className="muted">Move from {m.engine.name} to {up.target.name} (+{up.gain.toFixed(1)} quality): modern visuals, happier players and a wave of returning ones. {up.need} content points.</p>
+            : <p className="muted">Already on your best engine for this game ({m.engine.name}). Build a better one (with Networking 2+) in the Engines tab.</p>}
           <button disabled={!up || !!m.work || s.cash < (up?.cost ?? 0)} onClick={() => act(st => E.startEngineUpgrade(st, g.id))}>{up ? `Upgrade · ${money(up.cost)}` : 'Up to date'}</button>
         </div>
       </div>
@@ -176,10 +176,18 @@ function Events({ s, g }: { s: State; g: Game }) {
 
 function Servers({ s, g }: { s: State; g: Game }) {
   const m = g.mmo!
+  const up = E.serverUpgrade(s, g)
   return (
     <>
+      <div className="card">
+        <div className="row between">
+          <span><b>{SERVER_TIERS[m.serverTier - 1].name}</b> <small className="muted">tier {m.serverTier}/{SERVER_TIERS.length} · {num(E.serverCapacity(s, m))} players per server</small></span>
+          {up && <button disabled={!!up.blocked} title={up.blocked ?? ''} onClick={() => act(st => E.upgradeServers(st, g.id))}>{up.blocked && up.blocked !== 'Not enough cash' ? up.blocked : `${up.name} · ${money(up.cost)}`}</button>}
+        </div>
+        <p className="muted small-print">Better hardware packs more players per server, crashes less and keeps players happier. Networking in the engine adds capacity too.</p>
+      </div>
       <div className="row between">
-        <p className="muted">{money(E.serverCost(s))}/wk per server · keep each region under 85% load.</p>
+        <p className="muted">{money(E.serverCost(s, m))}/wk per server · keep each region under 85% load.</p>
         <button className="small" onClick={() => act(st => E.autoSize(st, g.id))}>Auto-size all</button>
       </div>
       {REGIONS.map(r => {
@@ -187,7 +195,7 @@ function Servers({ s, g }: { s: State; g: Game }) {
         if (n === undefined) return (
           <div key={r.id} className="region closed">
             <span>{r.name} <small className="muted">{pct(r.share)} of players</small></span>
-            <button disabled={s.cash < E.regionCost(s, r.id)} onClick={() => act(st => E.openRegion(st, g.id, r.id))}>Open · {money(E.regionCost(s, r.id) + 4 * E.serverCost(s))}</button>
+            <button disabled={s.cash < E.regionCost(s, r.id)} onClick={() => act(st => E.openRegion(st, g.id, r.id))}>Open · {money(E.regionCost(s, r.id) + 4 * E.serverCost(s, m))}</button>
           </div>
         )
         const load = E.regionLoad(s, m, r.id)
@@ -237,7 +245,7 @@ function MmoCard({ s, g }: { s: State; g: Game }) {
       <div className="row between">
         <div>
           <h3>{g.name}</h3>
-          <p className="muted">{MODEL[m.model]} · live {m.weeksLive} weeks · v{m.expansions + 1}.{m.patchNo} · engine v{m.engine}</p>
+          <p className="muted">{MODEL[m.model]} · live {m.weeksLive} weeks · v{m.expansions + 1}.{m.patchNo} · {m.engine.name}</p>
         </div>
         <div className="stats">
           <Stat label="Players">{num(m.players)}</Stat>

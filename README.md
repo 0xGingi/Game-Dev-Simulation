@@ -41,6 +41,7 @@ docker compose up -d --build   # http://localhost:8080
   - `mmo.ts` live ops & server regions · `rivals.ts` market & awards · `events.ts` decision events
   - `hardware.ts` consoles, generations, third-party · `esports.ts` pro leagues
   - `layout.ts` office floor plan & seating bonuses · `milestones.ts` achievements
+  - `engines.ts` engine tech levels, custom engine builds, licensing · `goals.ts` yearly goals & market eras
 - `src/ui/` React panels, the SVG office, tutorial, sounds. `src/store.ts` clock + local saves, `src/cloud.ts` cloud client.
 - `server/` cloud-save API. `scripts/balance.ts` tuning harness.
 - Controls: space = pause, 1/2/3 = speed.

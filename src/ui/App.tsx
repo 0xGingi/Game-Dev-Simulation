@@ -10,6 +10,7 @@ import { LiveOpsPanel } from './LiveOpsPanel'
 import { HardwarePanel } from './HardwarePanel'
 import { MarketPanel } from './MarketPanel'
 import { TimelinePanel } from './TimelinePanel'
+import { EnginesPanel } from './EnginesPanel'
 import { CompanyPanel, HelpPanel, NewsPanel, ResearchPanel } from './MiscPanels'
 import { Office } from './Office'
 import { ProjectPanel, type Preset } from './ProjectPanel'
@@ -21,11 +22,11 @@ import { Coach } from './Tutorial'
 import { tutorialTab } from './tutorialSteps'
 import { Icon, type IconName } from './icons'
 
-const TABS = ['Project', 'Catalog', 'Live Ops', 'Staff', 'Research', 'Market', 'Hardware', 'Timeline', 'Company', 'News', 'Help'] as const
+const TABS = ['Project', 'Catalog', 'Live Ops', 'Staff', 'Research', 'Engines', 'Market', 'Hardware', 'Timeline', 'Company', 'News', 'Help'] as const
 type Tab = (typeof TABS)[number]
 const OUTLETS = ['Pixel Weekly', 'Respawn Review', 'The Joystick Journal', 'Save Point']
 const TAB_ICON: Record<Tab, IconName> = {
-  Project: 'pencil', Catalog: 'box', 'Live Ops': 'globe', Staff: 'person', Research: 'flask', Market: 'chart',
+  Project: 'pencil', Catalog: 'box', 'Live Ops': 'globe', Staff: 'person', Research: 'flask', Engines: 'wrench', Market: 'chart',
   Hardware: 'tv', Timeline: 'calendar', Company: 'coin', News: 'news', Help: 'question',
 }
 
@@ -221,6 +222,7 @@ export function App() {
             {tab === 'Live Ops' && <LiveOpsPanel s={s} />}
             {tab === 'Staff' && <StaffPanel s={s} selected={selected} />}
             {tab === 'Research' && <ResearchPanel s={s} />}
+            {tab === 'Engines' && <EnginesPanel s={s} />}
             {tab === 'Company' && <CompanyPanel s={s} />}
             {tab === 'Market' && <MarketPanel s={s} />}
             {tab === 'Hardware' && <HardwarePanel s={s} />}

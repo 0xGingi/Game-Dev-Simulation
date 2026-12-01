@@ -1,13 +1,15 @@
 // Pure simulation entry point: projects, reviews, catalog sales, DLC, company finances and the clock.
 // One tick = one day; most economics run weekly. Other modules are re-exported so the UI imports one place.
-import { GENRE_BY_ID, OFFICES, PERK_BY_ID, PLATFORMS, RESEARCH_BY_ID, SIZE_BY_ID, TOPIC_BY_ID } from './data'
+import { ENGINE_COMPONENTS, GENRE_BY_ID, OFFICES, PC_PARTS, PERK_BY_ID, PLATFORMS, RESEARCH_BY_ID, SIZE_BY_ID, TOPIC_BY_ID, eraLevel, pcTierYear } from './data'
 import {
-  DAYS_PER_WEEK, WEEKS_PER_YEAR, expectedTier, genrePop, clamp, defaultPrice, earn, has, inflation, log, office,
+  DAYS_PER_WEEK, WEEKS_PER_YEAR, genrePop, clamp, defaultPrice, earn, has, inflation, log, office,
   pick, platformById, pushCapped, HISTORY_WEEKS, platformUsers, rand, reputation, researchAvailable, sround, spend, week, year,
 } from './core'
 import { mmoWeek } from './mmo'
-import { competition, licensingIncome, rivalWeek, seedRivals, yearEndAwards } from './rivals'
+import { competition, rivalWeek, seedRivals, yearEndAwards } from './rivals'
 import { rollEvent } from './events'
+import { allLevels, licensingIncome, starterEngine } from './engines'
+import { eraMult, goalsWeek, newGoals, rollEra } from './goals'
 import { hardwareWeek } from './hardware'
 import { checkMilestones } from './milestones'
 import { esportsWeek } from './esports'
@@ -25,9 +27,11 @@ export * from './hardware'
 export * from './milestones'
 export * from './esports'
 export * from './layout'
+export * from './engines'
+export * from './goals'
 export { resolveEvent } from './events'
 
-const SAVE_VERSION = 9
+const SAVE_VERSION = 10
 
 // ---------- new game / saves ----------
 export function newGame(company = 'Pixel Forge', tutorial = false): State {
@@ -38,8 +42,10 @@ export function newGame(company = 'Pixel Forge', tutorial = false): State {
     weekIn: {}, weekOut: {}, trend: { genre: 'action', topic: 'fantasy', until: 26 },
     log: [], nextId: 1, weeksInRed: 0, gameOver: false, lastReview: null, pause: false,
     rivals: [], releases: [], awards: [], event: null, eventCooldown: 8,
-    loans: [], perks: [], engineLicensing: false, layout: emptyLayout(0), tutorial: tutorial ? 0 : -1,
+    loans: [], perks: [], layout: emptyLayout(0), tutorial: tutorial ? 0 : -1,
+    engines: [], licensedEngine: null, pc: defaultPc(), goals: { year: 0, base: { income: 0, games: 0, research: 0, contracts: 0 }, list: [] }, era: null,
   }
+  s.engines.push(starterEngine(s))
   s.employees.push({
     id: s.nextId++, name: 'You', design: 22, tech: 20, art: 12, salary: 0, morale: 100, energy: 100,
     assignment: 'idle', away: null, founder: true, traits: ['loyal'], look: { skin: '#f5d0b5', hair: '#2c1b10', shirt: '#f39c12' },
@@ -47,11 +53,13 @@ export function newGame(company = 'Pixel Forge', tutorial = false): State {
   seedRivals(s)
   s.candidates = [makeCandidate(s), makeCandidate(s), makeCandidate(s)]
   refreshOffers(s)
+  newGoals(s)
   log(s, `${company} is founded in a garage. Time to make your first game!`, 'good')
   return s
 }
 
 /** Set missing fields only. */
+const defaultPc = () => Object.fromEntries(PC_PARTS.map(p => [p.id, 1]))
 const fill = <T extends object>(obj: T, defaults: Partial<T>) => Object.assign(obj, { ...defaults, ...obj })
 
 /** Upgrade older saves in place. Each block fills in the fields that version introduced. */
@@ -117,7 +125,7 @@ export function migrate(raw: State): State {
     for (const g of s.games) {
       const m = g.mmo as (typeof g.mmo & { expansion?: { progress: number; need: number } | null; eventCooldown?: number }) | undefined
       if (!m) continue
-      fill(m, { focus: 0.7, features: [], engine: expectedTier(Math.floor(g.releaseWeek / WEEKS_PER_YEAR) + 1), cooldowns: { festival: m.eventCooldown ?? 0 } })
+      fill(m, { focus: 0.7, features: [], engine: eraLevel(Math.floor(g.releaseWeek / WEEKS_PER_YEAR) + 1) as never /* numeric until v10 */, cooldowns: { festival: m.eventCooldown ?? 0 } })
       m.work = m.expansion ? { kind: 'expansion', progress: m.expansion.progress, need: m.expansion.need } : m.work ?? null
       delete m.expansion; delete m.eventCooldown
     }
@@ -126,6 +134,35 @@ export function migrate(raw: State): State {
   if (s.version < 9) {
     for (const p of s.projects) fill(p, { ads: {} })
     s.version = 9
+  }
+  if (s.version < 10) {
+    // engine versions -> researched component levels + custom engines; workstations, server tiers, goals, eras
+    const tiers = s.research.filter((id: string) => /^engine:\d+$/.test(id)).map((id: string) => +id.split(':')[1])
+    const top = Math.max(1, ...tiers)
+    s.research = s.research.filter((id: string) => !id.startsWith('engine:'))
+    for (const c of ENGINE_COMPONENTS) for (let l = 2; l <= top; l++) s.research.push(`tech:${c.id}:${l}`)
+    s.engines = [starterEngine(s)]
+    if (top > 1) s.engines.push({ id: s.nextId++, name: `Legacy Engine v${top}`, levels: allLevels(top), built: week(s) })
+    const best = s.engines.at(-1)!
+    const ref = (n: number) => {
+      const e = s.engines.find(x => x.levels.graphics === n) ?? best
+      return { id: e.id, name: e.name, levels: allLevels(n) }
+    }
+    for (const p of s.projects) {
+      const old = p as typeof p & { engineTier?: number }
+      if (typeof p.engine !== 'object') p.engine = ref(old.engineTier ?? (p.engine as unknown as number) ?? 1)
+      delete old.engineTier
+      fill(p, { build: null })
+    }
+    for (const g of s.games) if (g.mmo) {
+      if (typeof g.mmo.engine !== 'object') g.mmo.engine = ref(Math.min(top, (g.mmo.engine as unknown as number) || 1))
+      fill(g.mmo, { serverTier: 1 })
+    }
+    s.licensedEngine = s.engineLicensing && top > 1 ? best.id : null
+    delete s.engineLicensing
+    fill(s, { pc: defaultPc(), era: null })
+    newGoals(s)
+    s.version = 10
   }
   return s
 }
@@ -156,7 +193,7 @@ export function weeklySales(s: State, gm: Game) {
     const potential = audience * appeal * 0.15 * size.reach * series
     const saturation = Math.max(0.2, 1 - gp.sold / Math.max(1, potential)) // ponytail: floor = new players keep discovering it
     const fanBoost = 1 + 0.35 * Math.log10(1 + s.fans / 5000) * Math.exp(-age / 4) // ponytail: log keeps the fan loop from snowballing
-    const u = sround(audience * appeal * 0.012 * size.reach * series * curve * hype * fanBoost * bump * saturation * priceMult * rand(0.9, 1.1))
+    const u = sround(audience * appeal * 0.012 * size.reach * series * curve * hype * fanBoost * bump * saturation * priceMult * eraMult(s, gm, gp.id) * rand(0.9, 1.1))
     gp.sold += u
     units += u
   }
@@ -275,9 +312,25 @@ export function takeLoan(s: State, amount: number) {
   earn(s, amount, 'loans')
   log(s, `Took out a ${amount.toLocaleString()} bank loan (15% interest over a year).`)
 }
-export function setLicensing(s: State, on: boolean) {
-  s.engineLicensing = on
-  log(s, on ? 'Your engine is now available for licensing. Rivals will get better tech too.' : 'Engine licensing ended.')
+
+// ---------- workstations ----------
+/** Upgrading one part means buying it for every desk, so cost grows with the team. */
+export const partCost = (s: State, tier: number) => Math.round(1500 * 2 ** (tier - 1) * inflation(s) * Math.max(1, s.employees.length))
+export function partBlocker(s: State, part: string) {
+  const def = PC_PARTS.find(p => p.id === part)
+  const next = (s.pc[part] ?? 1) + 1
+  if (!def || next > def.tiers.length) return 'Already top of the line.'
+  if (year(s) < pcTierYear(next)) return `${def.tiers[next - 1]} arrives in year ${pcTierYear(next)}.`
+  if (s.cash < partCost(s, next)) return 'Not enough cash.'
+  return null
+}
+export function upgradePart(s: State, part: string) {
+  if (partBlocker(s, part)) return
+  const next = s.pc[part] + 1
+  spend(s, partCost(s, next), 'other')
+  s.pc[part] = next
+  const def = PC_PARTS.find(p => p.id === part)!
+  log(s, `Every workstation now has a ${def.tiers[next - 1]} (${def.name}).`, 'good')
 }
 
 // ---------- the clock ----------
@@ -302,7 +355,7 @@ function weekTick(s: State) {
   s.fans = Math.round(s.fans * 0.997)
 
   rivalWeek(s)
-  if (s.engineLicensing) earn(s, licensingIncome(s), 'licensing')
+  if (s.licensedEngine !== null) earn(s, licensingIncome(s), 'licensing')
   for (const e of teamOn(s, 'contract')) earn(s, (skillTotal(e) / 3) * 30 * productivity(s, e) * inflation(s), 'contract')
 
   spend(s, s.employees.reduce((sum, e) => sum + e.salary, 0), 'salaries')
@@ -321,6 +374,8 @@ function weekTick(s: State) {
   }
   if (w % WEEKS_PER_YEAR === 0 && w > 0) {
     yearEndAwards(s)
+    newGoals(s)
+    rollEra(s)
     for (const p of PLATFORMS) {
       if (p.release === year(s)) log(s, `${p.name} launches! Dev kits are available.`, 'good')
       if (p.retire === year(s)) log(s, `${p.name} is discontinued. Its games live on in the bargain bin.`)
@@ -330,6 +385,7 @@ function weekTick(s: State) {
   s.eventCooldown = Math.max(0, s.eventCooldown - 1)
   rollEvent(s)
   checkMilestones(s)
+  goalsWeek(s)
   if (w % 4 === 0) {
     s.history.push({ week: w, cash: Math.round(s.cash), fans: s.fans, players: s.games.reduce((sum, g) => sum + (g.mmo?.players ?? 0), 0) })
     if (s.history.length > 600) s.history.shift()

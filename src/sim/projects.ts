@@ -1,13 +1,14 @@
 // Game projects (several at once, each with its own team), reviews, and contract jobs with deadlines.
-import { AREAS, CLIENTS, CONTRACT_JOBS, GENRE_BY_ID, MARKETING, PUBLISHERS, SIZE_BY_ID, TOPIC_BY_ID, type Area, type SizeId } from './data'
+import { AREAS, CLIENTS, CONTRACT_JOBS, GENRE_BY_ID, MARKETING, PUBLISHERS, SIZE_BY_ID, TOPIC_BY_ID, eraLevel, type Area, type SizeId } from './data'
 import {
-  WEEKS_PER_YEAR, clamp, defaultPrice, earn, engineTier, expectedTier, has, inflation, log, maxProjects, pick,
+  WEEKS_PER_YEAR, clamp, defaultPrice, earn, has, inflation, log, maxProjects, pcBonus, pick,
   platformById, rand, reputation, spend, week, year,
 } from './core'
+import { bestEngine, engineById, engineCost, engineDesignBlocker, engineRef, engineWork, genreQuality, toolsSpeed } from './engines'
 import { launchMmo } from './mmo'
 import { pushRelease } from './rivals'
 import { bugRate, productivity, skillFor, teamOn } from './staff'
-import type { ContractOffer, Game, MmoModel, Project, State } from './types'
+import type { ContractOffer, Employee, EngineLevels, Game, MmoModel, Project, State } from './types'
 
 // ---------- quality / reviews ----------
 export const genreFit = (alloc: Record<Area, number>, genre: string) =>
@@ -27,7 +28,7 @@ export function evaluate(s: State, p: Project) {
   const base = 10 * (1 - Math.exp(-1.2 * r))
   const ref = p.ref !== null ? s.games.find(g => g.id === p.ref) : undefined
   const fit = genreFit(p.alloc, p.genre)
-  const tech = clamp(1 + 0.1 * (p.engineTier - expectedTier(yr)), 0.6, 1.15)
+  const tech = clamp(1 + 0.08 * (genreQuality(p.engine.levels, p.genre) - eraLevel(yr)), 0.6, 1.15)
   const bugMult = 1 - Math.min(0.5, (p.bugs / Math.max(1, pts)) * 1.5)
   const recent = p.kind === 'new' && s.games.slice(-2).some(gm => gm.topic === p.topic && gm.genre === p.genre)
   const seriesRecent = ref ? s.games.filter(g => g.franchise === ref.franchise && week(s) - g.releaseWeek < 104).length : 0
@@ -64,6 +65,7 @@ export interface ProjectSpec {
   alloc: Record<Area, number>; mmoModel?: MmoModel
   kind?: 'new' | 'sequel' | 'remaster'; ref?: number | null; publisher?: string | null
   team: number[] // employee ids to move onto the project
+  engineId?: number // defaults to the engine that suits the genre best
 }
 
 export const projectById = (s: State, id: number) => s.projects.find(p => p.id === id)
@@ -94,6 +96,8 @@ export function canStart(s: State, spec: ProjectSpec): string | null {
   if (!spec.platforms.length) return 'Pick at least one platform.'
   if (spec.platforms.length > 3) return 'Max 3 platforms.'
   if (spec.size === 'mmo' && !spec.platforms.every(id => platformById(s, id).mmo)) return 'MMOs need online-capable platforms.'
+  const engine = engineById(s, spec.engineId) ?? bestEngine(s, spec.genre, spec.size === 'mmo')
+  if (spec.size === 'mmo' && engine.levels.network < 2) return 'MMOs need an engine with Networking 2 or better.'
   const ref = spec.ref != null ? s.games.find(g => g.id === spec.ref) : undefined
   if (spec.kind === 'remaster' && (!ref || !canRemaster(s, ref))) return 'That game cannot be remastered.'
   if (spec.kind === 'sequel' && !ref) return 'Pick the game this is a sequel to.'
@@ -131,7 +135,7 @@ export function startProject(s: State, spec: ProjectSpec) {
     id: s.nextId++, name: spec.name.trim(), topic: spec.topic, genre: spec.genre, size: spec.size, platforms: spec.platforms,
     mmoModel: spec.mmoModel ?? 'sub', alloc: normalize(spec.alloc), progress: 0, phase: 'dev',
     points: Object.fromEntries(AREAS.map(a => [a, head * GENRE_BY_ID[spec.genre].ideal[a]])) as Record<Area, number>,
-    bugs: 0, crunch: false, engineTier: engineTier(s), cost, startDay: s.day,
+    bugs: 0, crunch: false, engine: engineRef(engineById(s, spec.engineId) ?? bestEngine(s, spec.genre, spec.size === 'mmo')), build: null, cost, startDay: s.day,
     hype: !ref ? 0 : kind === 'sequel' ? clamp((ref.score - 5) * 8, 0, 40) : ref.score * 4,
     kind, ref: ref?.id ?? null, speed: kind === 'remaster' ? 0.45 : 1, crunchWeeks: 0, contract: null,
     publisher: deal ? { name: deal.name, cut: deal.cut, hype: deal.hype } : null, overpromised: false, ads: {},
@@ -169,14 +173,17 @@ export function marketing(s: State, pid: number, id: string) {
 
 /** Moving an in-progress game to your newest engine: costs cash, sets progress back and adds bugs. */
 export function projectEngineUpgrade(s: State, p: Project) {
-  const target = engineTier(s)
-  const jump = target - p.engineTier
-  if (p.contract || jump <= 0) return null
+  if (p.contract || p.build) return null
+  const best = bestEngine(s, p.genre)
+  const gain = genreQuality(best.levels, p.genre) - genreQuality(p.engine.levels, p.genre)
+  if (best.id === p.engine.id || gain < 0.25) return null
+  const jump = Math.max(1, Math.round(gain))
   const size = SIZE_BY_ID[p.size]
   return {
-    target, jump,
+    target: best, gain,
     cost: Math.round((size.budget * 0.1 + 5000 * size.reach) * jump * (1 + 0.05 * (year(s) - 1))),
     setback: Math.min(0.5, 0.1 * jump), // share of development progress lost
+    bugs: 0.05 * jump,
   }
 }
 export function upgradeProjectEngine(s: State, pid: number) {
@@ -184,11 +191,41 @@ export function upgradeProjectEngine(s: State, pid: number) {
   const up = p && projectEngineUpgrade(s, p)
   if (!p || !up || s.cash < up.cost) return
   spend(s, up.cost, 'production')
-  p.engineTier = up.target
+  p.engine = engineRef(up.target)
   p.progress = Math.max(0, p.progress - up.setback)
   if (p.phase === 'polish') p.phase = 'dev' // back to building on the new tech
-  p.bugs += AREAS.reduce((sum, a) => sum + p.points[a], 0) * 0.05 * up.jump // migration breaks things
-  log(s, `"${p.name}" moved to engine v${up.target}.`)
+  p.bugs += AREAS.reduce((sum, a) => sum + p.points[a], 0) * up.bugs // migration breaks things
+  log(s, `"${p.name}" moved to the ${up.target.name} engine.`)
+}
+
+// ---------- building engines ----------
+export function engineBuildBlocker(s: State, name: string, levels: EngineLevels, team: number[]) {
+  if (s.projects.length >= maxProjects(s)) return 'No free project slot.'
+  if (!team.length) return 'Pick at least one person to build it.'
+  return engineDesignBlocker(s, name, levels)
+}
+/** Building an engine is a project: it takes a slot and a team, and finishes when the work is done. */
+export function startEngineBuild(s: State, name: string, levels: EngineLevels, team: number[]) {
+  const err = engineBuildBlocker(s, name, levels, team)
+  if (err) return err
+  const cost = engineCost(s, levels)
+  spend(s, cost, 'research')
+  const p: Project = {
+    id: s.nextId++, name: name.trim(), topic: 'scifi', genre: 'simulation', size: 'small', platforms: [], mmoModel: 'sub',
+    alloc: { gameplay: 0.1, story: 0, world: 0.15, graphics: 0.15, audio: 0.1, tech: 0.5 }, progress: 0, phase: 'dev', points: zeroPoints(),
+    bugs: 0, hype: 0, crunch: false, engine: engineRef(bestEngine(s)), build: { name: name.trim(), levels: { ...levels }, need: engineWork(levels) },
+    cost, startDay: s.day, kind: 'engine', ref: null, speed: 1, crunchWeeks: 0, contract: null, publisher: null, overpromised: false, ads: {},
+  }
+  s.projects.push(p)
+  assignTeam(s, p.id, team)
+  log(s, `Engine work begins: ${p.name}.`)
+  return null
+}
+function completeEngine(s: State, p: Project) {
+  const b = p.build!
+  s.engines.push({ id: s.nextId++, name: b.name, levels: b.levels, built: week(s) })
+  log(s, `The ${b.name} engine is finished and ready for new projects.`, 'good')
+  endProject(s, p)
 }
 
 export function cancelProject(s: State, pid: number) {
@@ -200,11 +237,19 @@ export function cancelProject(s: State, pid: number) {
 }
 
 /** Days left at the current team size (Infinity when nobody is assigned). */
+/** Engine work points a team produces per day. Past 12 people, extra hands add nothing. */
+export function buildRate(s: State, team: Employee[]) {
+  const raw = team.reduce((sum, e) => sum + ((e.tech * 0.7 + e.design * 0.3) / 20) * productivity(s, e), 0)
+  return raw * Math.min(1, 12 / Math.max(1, team.length)) * (1 + pcBonus(s, 'cpu'))
+}
+
 export function daysLeft(s: State, p: Project) {
   const n = teamOn(s, `dev:${p.id}`).length
   if (!n) return Infinity
+  if (p.build) { const rate = buildRate(s, teamOn(s, `dev:${p.id}`)); return rate > 0 ? Math.ceil(((1 - p.progress) * p.build.need) / rate) : Infinity }
   const size = SIZE_BY_ID[p.size]
-  return Math.ceil(((1 - p.progress) * size.days * p.speed * clamp((size.idealTeam / n) ** 0.6, 0.6, 3)) / (p.crunch ? 1.2 : 1))
+  const speed = (p.crunch ? 1.2 : 1) * toolsSpeed(p.engine.levels) * (1 + pcBonus(s, 'cpu'))
+  return Math.ceil(((1 - p.progress) * size.days * p.speed * clamp((size.idealTeam / n) ** 0.6, 0.6, 3)) / speed)
 }
 
 /** Past 1.5x the ideal team size, extra people add no output at all. */
@@ -219,18 +264,28 @@ function devDayFor(s: State, p: Project) {
   // Brooks's law: oversized teams add no output, and coordination breeds bugs.
   const eff = p.contract ? 1 : teamEfficiency(p.size, team.length)
   const chaos = 1 + Math.max(0, team.length / size.idealTeam - 1) * 0.25
+  if (p.build) {
+    const work = buildRate(s, team)
+    p.progress = Math.min(1, p.progress + work / p.build.need)
+    s.rp += work * 0.15
+    if (p.progress >= 1) completeEngine(s, p)
+    return
+  }
+  const lessBugs = 1 - pcBonus(s, 'ram')
+  // better tools and CPUs mean the same content in less time, not less content
+  const fast = p.contract ? 1 : toolsSpeed(p.engine.levels) * (1 + pcBonus(s, 'cpu'))
   let out = 0
   for (const e of team) {
     const prod = productivity(s, e)
     if (p.phase === 'polish') { p.bugs = Math.max(0, p.bugs - (e.tech / 20) * prod * fixMult); continue }
     let mine = 0
     for (const a of AREAS) {
-      const v = (p.alloc[a] * skillFor(s, e, a) / 20) * prod * eff
+      const v = (p.alloc[a] * skillFor(s, e, a) / 20) * prod * eff * fast
       p.points[a] += v
       mine += v
     }
     out += mine
-    if (!p.contract) p.bugs += mine * 0.22 * bugRate(e) * qa * chaos * (p.crunch ? 1.6 : 1)
+    if (!p.contract) p.bugs += mine * 0.22 * bugRate(e) * qa * chaos * lessBugs * (p.crunch ? 1.6 : 1)
   }
   s.rp += out * 0.15 // a first small game still earns enough for a topic
   if (p.contract) {
@@ -240,7 +295,8 @@ function devDayFor(s: State, p: Project) {
     return
   }
   if (p.phase === 'dev') {
-    p.progress += (p.crunch ? 1.2 : 1) / (size.days * p.speed * clamp((size.idealTeam / team.length) ** 0.6, 0.6, 3))
+    const speed = (p.crunch ? 1.2 : 1) * fast
+    p.progress += speed / (size.days * p.speed * clamp((size.idealTeam / team.length) ** 0.6, 0.6, 3))
     if (p.progress >= 1) {
       p.progress = 1
       p.phase = 'polish'
@@ -256,7 +312,7 @@ export function devDay(s: State) {
 
 export function releaseProject(s: State, pid: number) {
   const p = projectById(s, pid)
-  if (!p || p.contract || p.phase !== 'polish') return
+  if (!p || p.contract || p.build || p.phase !== 'polish') return
   const { score, breakdown, points, ratio } = evaluate(s, p)
   const reviews = Array.from({ length: 4 }, () => Math.round(clamp(score + rand(-0.8, 0.8), 1, 10)))
   const critic = reviews.reduce((a, b) => a + b, 0) / 4
@@ -271,10 +327,10 @@ export function releaseProject(s: State, pid: number) {
     hype: Math.min(100, p.hype + (p.publisher?.hype ?? 0) + reputation(s) * 1.5), units: 0, revenue: 0, cost: p.cost, history: [],
     discountWeeks: 0, discountCooldown: 0, patches: 0, breakdown,
     franchise: ref ? ref.franchise : id, entry: p.kind === 'sequel' ? Math.max(...series.map(g => g.entry)) + 1 : ref?.entry ?? 1,
-    kind: p.kind === 'contract' ? 'new' : p.kind, pubCut: p.publisher?.cut ?? 0, pubName: p.publisher?.name ?? null,
+    kind: p.kind === 'contract' || p.kind === 'engine' ? 'new' : p.kind, pubCut: p.publisher?.cut ?? 0, pubName: p.publisher?.name ?? null,
     dlc: { count: 0, progress: 0, need: 0, active: false }, bumpWeek: -999, bumpSize: 0, modTools: false, remastered: false, awards: [],
   }
-  if (p.size === 'mmo') game.mmo = launchMmo(s, game, p.mmoModel, p.engineTier)
+  if (p.size === 'mmo') game.mmo = launchMmo(s, game, p.mmoModel, p.engine)
   if (ref && p.kind === 'remaster') { ref.remastered = true; ref.bumpWeek = w; ref.bumpSize = 0.4 }
   s.games.push(game)
   pushRelease(s, { name: game.name, studio: s.company, genre: game.genre, topic: game.topic, size: game.size, score: critic, week: w, mine: true, platforms: p.platforms })
@@ -310,7 +366,7 @@ export function acceptContract(s: State, offerId: number, team: number[]) {
   const alloc = Object.fromEntries(AREAS.map(a => [a, (o.req[a] ?? 0) / total])) as Record<Area, number>
   const p: Project = {
     id: s.nextId++, name: `${o.title} for ${o.client}`, topic: 'fantasy', genre: 'action', size: 'small', platforms: [], mmoModel: 'sub',
-    alloc, progress: 0, phase: 'dev', points: zeroPoints(), bugs: 0, hype: 0, crunch: false, engineTier: engineTier(s), cost: 0,
+    alloc, progress: 0, phase: 'dev', points: zeroPoints(), bugs: 0, hype: 0, crunch: false, engine: engineRef(bestEngine(s)), build: null, cost: 0,
     startDay: s.day, kind: 'contract', ref: null, speed: 1, crunchWeeks: 0, publisher: null, overpromised: false, ads: {},
     contract: { client: o.client, req: o.req, deadline: week(s) + o.weeks, pay: o.pay, penalty: o.penalty },
   }

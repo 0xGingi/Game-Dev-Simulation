@@ -1,5 +1,5 @@
 // Shared helpers used by every sim module. No game rules beyond tiny lookups live here.
-import { ADJ, CONSOLE_TIERS, GENRES, NOUN, OFFICES, PLATFORM_BY_ID, PLATFORMS, RESEARCH_BY_ID, SIZE_BY_ID, START_GENRES, START_TOPICS, type Platform, type SizeId } from './data'
+import { ADJ, CONSOLE_TIERS, GENRES, NOUN, OFFICES, PC_PARTS, PLATFORM_BY_ID, PLATFORMS, RESEARCH_BY_ID, SIZE_BY_ID, START_GENRES, START_TOPICS, type Platform, type SizeId } from './data'
 import type { Console, State } from './types'
 
 export const DAYS_PER_WEEK = 7
@@ -58,8 +58,11 @@ export function reputation(s: State) {
 export const unlockedGenres = (s: State) => [...START_GENRES, ...s.research.filter(r => r.startsWith('genre:')).map(r => r.slice(6))]
 export const unlockedTopics = (s: State) => [...START_TOPICS, ...s.research.filter(r => r.startsWith('topic:')).map(r => r.slice(6))]
 export const unlockedSizes = (s: State): SizeId[] => ['small', ...s.research.filter(r => r.startsWith('size:')).map(r => r.slice(5) as SizeId)]
-export const engineTier = (s: State) => 1 + s.research.filter(r => r.startsWith('engine:')).length
-export const expectedTier = (yr: number) => 1 + Math.floor((yr - 1) / 5)
+/** Bonus from a studio workstation part: 0 at tier 1, rising per tier (see PC_PARTS). */
+export function pcBonus(s: State, part: (typeof PC_PARTS)[number]['id']) {
+  const p = PC_PARTS.find(x => x.id === part)!
+  return ((s.pc?.[part] ?? 1) - 1) * p.per
+}
 /** A player-made console, shaped like a built-in platform. Its audience is the units actually sold. */
 const consolePlatform = (c: Console): Platform => ({
   id: c.id, name: c.name, release: 0, retire: null, peak: 0, growth: 0, spend: 1, license: 0, mmo: CONSOLE_TIERS[c.tier].mmo,

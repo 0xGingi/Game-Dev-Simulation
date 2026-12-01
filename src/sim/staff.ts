@@ -1,6 +1,6 @@
 // Employees: hiring, traits, productivity, energy/morale and growth.
 import { AREAS, AREA_SKILL, FIRST, LAST, TRAITS, type Area, type Skill } from './data'
-import { clamp, hasPerk, inflation, log, office, pick, rand, spend, year } from './core'
+import { clamp, hasPerk, inflation, log, office, pcBonus, pick, rand, spend, year } from './core'
 import { seatingBonus } from './layout'
 import type { Assignment, Candidate, Employee, State } from './types'
 
@@ -52,7 +52,9 @@ export function skillFor(s: State, e: Employee, a: Area) {
   const raw = Object.entries(AREA_SKILL[a]).reduce((sum, [k, w]) => sum + e[k as Skill] * (w ?? 0), 0)
   const vision = trait(e, 'visionary') && (a === 'gameplay' || a === 'story' || a === 'world') ? 1.25 : 1
   const mocap = hasPerk(s, 'mocap') && (a === 'graphics' || a === 'world') ? 1.15 : 1
-  return raw * vision * mocap
+  // studio workstations: GPU helps visuals, sound card audio, monitors design work
+  const pc = 1 + (a === 'graphics' || a === 'world' ? pcBonus(s, 'gpu') : a === 'audio' ? pcBonus(s, 'sound') : a === 'gameplay' || a === 'story' ? pcBonus(s, 'monitor') : 0)
+  return raw * vision * mocap * pc
 }
 
 export const bugRate = (e: Employee) => (1 - e.tech / 130) * (trait(e, 'perfectionist') ? 0.65 : 1) * (trait(e, 'speedy') ? 1.25 : 1)
@@ -62,7 +64,7 @@ export const contentRate = (s: State, e: Employee) =>
   (skillTotal(e) / 3 / 10) * productivity(s, e) * (s.research.includes('liveops') ? 1.5 : 1) * (trait(e, 'netcoder') ? 1.4 : 1)
 
 export const researchRate = (s: State, e: Employee) =>
-  ((e.design + e.tech) / 2 / 25) * productivity(s, e) * (trait(e, 'scholar') ? 1.5 : 1) * (hasPerk(s, 'library') ? 1.15 : 1)
+  ((e.design + e.tech) / 2 / 25) * productivity(s, e) * (trait(e, 'scholar') ? 1.5 : 1) * (hasPerk(s, 'library') ? 1.15 : 1) * (1 + pcBonus(s, 'storage'))
 
 // ---------- actions ----------
 export function hire(s: State, id: number) {
