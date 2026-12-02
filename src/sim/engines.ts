@@ -39,9 +39,16 @@ export const engineCost = (s: State, lv: EngineLevels) => Math.round(squares(lv)
 /** Work points the build needs; the team produces them from tech (mostly) and design skill. */
 export const engineWork = (lv: EngineLevels) => squares(lv) * 3
 
+/** What an engine is worth to a game: genre quality first, plus a little for Tools (and Networking, for MMOs). */
+export const engineValue = (lv: EngineLevels, genre: string, online = false) =>
+  genreQuality(lv, genre) + 0.05 * (lv.tools - 1) + (online ? 0.1 * (lv.network - 1) : 0)
+/** "Graphics 5→6, Networking 4→5" */
+export const levelChanges = (from: EngineLevels, to: EngineLevels) =>
+  ENGINE_COMPONENTS.filter(c => from[c.id] !== to[c.id]).map(c => `${c.name} ${from[c.id]}→${to[c.id]}`).join(', ')
+
 /** The engine that suits a genre best (or the best overall). `online` prefers engines that can run an MMO. */
 export function bestEngine(s: State, genre?: string, online = false): Engine {
-  const score = (e: Engine) => (genre ? genreQuality(e.levels, genre) : engineQuality(e.levels))
+  const score = (e: Engine) => (genre ? engineValue(e.levels, genre, online) : engineQuality(e.levels) + 0.05 * e.levels.tools)
   const pool = online && s.engines.some(e => e.levels.network >= 2) ? s.engines.filter(e => e.levels.network >= 2) : s.engines
   return pool.reduce((a, b) => (score(b) > score(a) ? b : a))
 }

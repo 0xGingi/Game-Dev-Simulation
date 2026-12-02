@@ -495,3 +495,33 @@ test('v9 saves migrate engine versions into tech levels and a legacy engine', ()
   expect(out.goals.list.length).toBeGreaterThan(0)
   expect(out.pc.cpu).toBe(1)
 })
+
+test('MMO upgrade compares engine levels, not ids (migrated saves)', () => {
+  const { s, gm, m } = liveMmo(14)
+  const best = addEngine(s, 3)
+  m.engine = { id: best.id, name: best.name, levels: E.allLevels(2) } // old save: newest id, older levels
+  expect(E.engineUpgrade(s, gm)?.target.id).toBe(best.id)
+  m.engine = E.engineRef(best)
+  expect(E.engineUpgrade(s, gm)).toBeNull()
+  expect(E.engineUpgradeNote(s, gm)).toContain('build a new engine')
+  addEngine(s, 4, { network: 1 })
+  expect(E.engineUpgradeNote(s, gm)).toContain('Networking 1')
+})
+
+test('MMO upgrade counts networking and tools (Pyro 4.5 → Pyro 5)', () => {
+  const { s, gm, m } = liveMmo(19)
+  const old = addEngine(s, 5, { network: 4, tools: 4 })
+  m.engine = E.engineRef(old)
+  const cap = E.serverCapacity(s, m)
+  const pyro5 = addEngine(s, 5)
+  const up = E.engineUpgrade(s, gm)!
+  expect(up.target.id).toBe(pyro5.id)
+  expect(up.changes).toBe('Networking 4→5, Tools 4→5')
+  E.startEngineUpgrade(s, gm.id)
+  run(s, 7 * 30)
+  expect(m.engine.id).toBe(pyro5.id)
+  expect(E.serverCapacity(s, m)).toBeGreaterThan(cap)
+  const now = E.liveRate(s, gm)
+  m.engine = E.engineRef(old)
+  expect(now).toBeCloseTo(E.liveRate(s, gm) * (1 + 0.025 / (1 + 0.025 * 3)), 5) // tools 5 vs 4, same team
+})

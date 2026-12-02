@@ -4,7 +4,7 @@ import {
   WEEKS_PER_YEAR, clamp, defaultPrice, earn, has, inflation, log, maxProjects, pcBonus, pick,
   platformById, rand, reputation, spend, week, year,
 } from './core'
-import { bestEngine, engineById, engineCost, engineDesignBlocker, engineRef, engineWork, genreQuality, toolsSpeed } from './engines'
+import { bestEngine, engineById, engineCost, engineDesignBlocker, engineRef, engineValue, engineWork, genreQuality, toolsSpeed } from './engines'
 import { launchMmo } from './mmo'
 import { pushRelease } from './rivals'
 import { bugRate, productivity, skillFor, teamOn } from './staff'
@@ -175,8 +175,8 @@ export function marketing(s: State, pid: number, id: string) {
 export function projectEngineUpgrade(s: State, p: Project) {
   if (p.contract || p.build) return null
   const best = bestEngine(s, p.genre)
-  const gain = genreQuality(best.levels, p.genre) - genreQuality(p.engine.levels, p.genre)
-  if (best.id === p.engine.id || gain < 0.25) return null
+  const gain = engineValue(best.levels, p.genre) - engineValue(p.engine.levels, p.genre)
+  if (gain < 0.25) return null
   const jump = Math.max(1, Math.round(gain))
   const size = SIZE_BY_ID[p.size]
   return {

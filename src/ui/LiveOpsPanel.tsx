@@ -72,7 +72,7 @@ function Development({ s, g }: { s: State; g: Game }) {
   const m = g.mmo!
   const team = s.employees.filter(e => e.assignment === `live:${g.id}`)
   const idle = s.employees.filter(e => e.assignment === 'idle' && !e.away)
-  const rate = team.filter(e => !e.away).reduce((sum, e) => sum + E.contentRate(s, e), 0)
+  const rate = E.liveRate(s, g)
   const up = E.engineUpgrade(s, g)
   const eta = E.workEta(s, g)
   return (
@@ -120,8 +120,8 @@ function Development({ s, g }: { s: State; g: Game }) {
         <div className="card research">
           <b><Icon name="sparkle" /> Engine upgrade</b>
           {up
-            ? <p className="muted">Move from {m.engine.name} to {up.target.name} (+{up.gain.toFixed(1)} quality): modern visuals, happier players and a wave of returning ones. {up.need} content points.</p>
-            : <p className="muted">Already on your best engine for this game ({m.engine.name}). Build a better one (with Networking 2+) in the Engines tab.</p>}
+            ? <p className="muted">Move from {m.engine.name} to {up.target.name} ({up.changes}): better tech, happier players and a wave of returning ones. Networking fits more players per server; Tools speed up the live team. {up.need} content points.</p>
+            : <p className="muted">{E.engineUpgradeNote(s, g)}</p>}
           <button disabled={!up || !!m.work || s.cash < (up?.cost ?? 0)} onClick={() => act(st => E.startEngineUpgrade(st, g.id))}>{up ? `Upgrade · ${money(up.cost)}` : 'Up to date'}</button>
         </div>
       </div>

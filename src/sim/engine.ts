@@ -145,8 +145,8 @@ export function migrate(raw: State): State {
     if (top > 1) s.engines.push({ id: s.nextId++, name: `Legacy Engine v${top}`, levels: allLevels(top), built: week(s) })
     const best = s.engines.at(-1)!
     const ref = (n: number) => {
-      const e = s.engines.find(x => x.levels.graphics === n) ?? best
-      return { id: e.id, name: e.name, levels: allLevels(n) }
+      const e = s.engines.find(x => x.levels.graphics === n)
+      return e ? { id: e.id, name: e.name, levels: allLevels(n) } : { id: -n, name: `Engine v${n}`, levels: allLevels(n) } // retired version, no longer buildable
     }
     for (const p of s.projects) {
       const old = p as typeof p & { engineTier?: number }

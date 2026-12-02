@@ -2,9 +2,9 @@
 // live events, population flows and monetization.
 import { GENRE_BY_ID, MMO_EVENTS, MMO_FEATURE_BY_ID, REGION_BY_ID, SERVER_TIERS, eraLevel, type MmoEffects, type MmoFeature } from './data'
 import { clamp, defaultPrice, earn, has, inflation, log, platformById, platformUsers, pushCapped, spend, year } from './core'
-import { bestEngine, engineById, engineRef, genreQuality, networkCapacity } from './engines'
+import { bestEngine, engineById, engineRef, engineValue, genreQuality, levelChanges, networkCapacity, toolsSpeed } from './engines'
 import { contentRate, teamOn } from './staff'
-import type { EngineRef, Game, Mmo, MmoModel, State } from './types'
+import type { EngineLevels, EngineRef, Game, Mmo, MmoModel, State } from './types'
 
 /** Players one server holds: server tech research, the hardware generation and the engine's networking. */
 export const serverCapacity = (s: State, m: Mmo) => (has(s, 'servertech') ? 3750 : 2500) * (1 + 0.3 * (m.serverTier - 1)) * networkCapacity(m.engine.levels)
@@ -99,12 +99,16 @@ function completeWork(s: State, gm: Game) {
   }
 }
 
+/** Content points the live team makes per week; engine Tools speed it up. */
+export const liveRate = (s: State, gm: Game) =>
+  teamOn(s, `live:${gm.id}`).reduce((sum, e) => sum + contentRate(s, e), 0) * toolsSpeed(gm.mmo!.engine.levels)
+
 export function mmoWeek(s: State, gm: Game) {
   const m = gm.mmo!
   if (!m.online) return
   m.weeksLive++
   const mods = mmoMods(m)
-  const production = teamOn(s, `live:${gm.id}`).reduce((sum, e) => sum + contentRate(s, e), 0)
+  const production = liveRate(s, gm)
   const keep = 1 - gm.pubCut
 
   // content pipeline: patches keep the world fresh; the work slot builds big things
@@ -226,10 +230,19 @@ export function startExpansion(s: State, id: number) {
 export function engineUpgrade(s: State, gm: Game) {
   const m = gm.mmo!
   const best = bestEngine(s, gm.genre, true)
-  const gain = genreQuality(best.levels, gm.genre) - genreQuality(m.engine.levels, gm.genre)
-  if (best.id === m.engine.id || gain < 0.25 || best.levels.network < 2) return null
+  // compare levels, not ids: migrated saves can share an id. Better Networking or Tools alone is worth a move.
+  const gain = engineValue(best.levels, gm.genre, true) - engineValue(m.engine.levels, gm.genre, true)
+  if (gain < 0.1 || best.levels.network < 2) return null
   const jump = Math.max(1, Math.round(gain))
-  return { target: best, gain, cost: Math.round(1.5e5 * jump * (1 + 0.05 * (year(s) - 1))), need: 80 + 40 * jump }
+  return { target: best, gain, changes: levelChanges(m.engine.levels, best.levels), cost: Math.round(1.5e5 * jump * (1 + 0.05 * (year(s) - 1))), need: 80 + 40 * jump }
+}
+/** Why no engine upgrade is on offer, in plain words. */
+export function engineUpgradeNote(s: State, gm: Game) {
+  const value = (e: { levels: EngineLevels }) => engineValue(e.levels, gm.genre, true)
+  const cur = value(gm.mmo!.engine)
+  const better = s.engines.filter(e => value(e) - cur >= 0.1).sort((a, b) => value(b) - value(a))
+  if (better.length) return `${better[0].name} is better for this game but has Networking ${better[0].levels.network}. MMOs need Networking 2+, so build a version with it.`
+  return `Already on your best engine for this game (${gm.mmo!.engine.name}, ${genreQuality(gm.mmo!.engine.levels, gm.genre).toFixed(1)} for ${GENRE_BY_ID[gm.genre].name}). Researching tech isn't enough: build a new engine with it in the Engines tab.`
 }
 export function startEngineUpgrade(s: State, id: number) {
   const gm = mmoOf(s, id)
@@ -337,6 +350,6 @@ export function sunset(s: State, id: number) {
 export function workEta(s: State, gm: Game) {
   const m = gm.mmo!
   if (!m.work) return 0
-  const rate = teamOn(s, `live:${gm.id}`).reduce((sum, e) => sum + contentRate(s, e), 0) * m.focus
+  const rate = liveRate(s, gm) * m.focus
   return rate > 0 ? Math.ceil((m.work.need - m.work.progress) / rate) : Infinity
 }
