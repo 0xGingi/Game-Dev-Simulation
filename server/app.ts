@@ -18,7 +18,7 @@ interface Options {
   clientIpHeader?: string
 }
 
-const COMPRESSIBLE = /\.(js|css|html|svg|json|txt)$/
+const COMPRESSIBLE = /\.(js|css|html|svg|json|webmanifest|txt)$/
 
 /** Static files: fingerprinted /assets/ cache forever, everything else revalidates. Gzipped copies are cached in memory. */
 function staticHandler(dir: string) {

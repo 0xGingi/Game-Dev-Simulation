@@ -73,18 +73,21 @@ button {
   cursor: pointer;
   display: inline-flex; align-items: center; gap: 6px; justify-content: center;
 }
-button:hover:not(:disabled) { background: #f4efe4; }
 button:active:not(:disabled), button.on, button[aria-pressed='true'] {
   box-shadow: inset 3px 4px 0 var(--plastic-lo);
   padding: 6px 14px 5px;
 }
+@media (hover: hover) {
+  button:hover:not(:disabled) { background: #f4efe4; }
+  button.primary:hover:not(:disabled) { background: #ea5a60; }
+  button.ghost:hover:not(:disabled) { background: #0000000f; }
+  .select-trigger:hover:not(:disabled) { background: #fff; }
+}
 button:focus-visible { box-shadow: inset 0 0 0 3px var(--gold); outline: none; }
 button:disabled { opacity: .5; cursor: not-allowed; }
 button.primary { background: var(--red); color: #fff; box-shadow: inset -3px -4px 0 var(--red-dk), inset 3px 3px 0 #ff8f95; }
-button.primary:hover:not(:disabled) { background: #ea5a60; }
 button.primary:active:not(:disabled) { box-shadow: inset 3px 4px 0 var(--red-dk); }
 button.ghost { background: transparent; border-color: transparent; box-shadow: none; text-decoration: underline; text-underline-offset: 3px; }
-button.ghost:hover:not(:disabled) { background: #0000000f; }
 button.danger { color: var(--red-dk); }
 button.big { font-size: 26px; padding: 6px 26px 10px; }
 button.small { padding: 1px 9px 3px; font-size: 17px; box-shadow: inset -2px -3px 0 var(--plastic-lo); }
@@ -473,7 +476,6 @@ section h3 { margin-top: 14px; }
   padding: 6px 10px; font: 400 16px/1.3 'Atkinson Hyperlegible', sans-serif; letter-spacing: 0; text-align: left;
 }
 .select-trigger.inline { width: auto; }
-.select-trigger:hover:not(:disabled) { background: #fff; }
 .select-trigger:active:not(:disabled), .select-trigger.open { box-shadow: inset 3px 3px 0 var(--plastic); padding: 6px 10px; }
 .select-trigger.open { outline: 3px solid var(--gold); }
 .select-trigger:focus-visible { outline: 3px solid var(--gold); box-shadow: inset 3px 3px 0 var(--plastic); }
@@ -516,3 +518,176 @@ small.fx { color: var(--great); font-weight: 700; }
 .production button { justify-self: start; }
 .biz-chart { margin: 4px 0 8px; }
 .legacy-score { font: 400 44px 'Jersey 10', sans-serif; line-height: 1; }
+
+/* ---------- phones: compact HUD, one view at a time, bottom tab bar ---------- */
+/* breakpoint mirrors src/ui/useMobile.ts */
+@media (max-width: 760px), (max-height: 500px) and (pointer: coarse) {
+  html { -webkit-text-size-adjust: 100%; scroll-padding-top: 130px; scroll-padding-bottom: 90px; }
+  body { -webkit-tap-highlight-color: transparent; overscroll-behavior-y: none; }
+  h1 { font-size: 38px; }
+  h2 { font-size: 30px; }
+  h3 { font-size: 24px; }
+  .app { padding: 0 8px calc(84px + env(safe-area-inset-bottom)); gap: 0; }
+  .app:has(.layout.show-panel) { background: var(--plastic); }
+
+  /* HUD: the four numbers you watch, speed keys and the trend, pinned to the top */
+  .mtop {
+    position: sticky; top: 0; z-index: 15; margin: 0 -8px;
+    display: grid; gap: 6px;
+    padding: calc(6px + env(safe-area-inset-top)) 8px 7px;
+    background: var(--plastic); border-bottom: 3px solid var(--ink);
+    box-shadow: inset 0 -3px 0 var(--plastic-lo), 0 3px 0 #00000038;
+  }
+  .mtop .status { order: 0; display: grid; grid-template-columns: .62fr 1.5fr .92fr 1fr; box-shadow: inset 3px 3px 0 #0000004d; }
+  .mtop .readout { padding: 3px 7px 4px; min-width: 0; border-bottom: 0; }
+  .mtop .readout + .readout { border-left: 2px dashed #7ef0c22e; }
+  .mtop .readout > .icon { display: none; }
+  .mtop .readout-text { min-width: 0; }
+  .mtop .readout small { font-size: 11px; gap: 3px; overflow: hidden; }
+  .mtop .readout b { font-size: 21px; overflow: hidden; text-overflow: ellipsis; }
+  .mtop-row { display: flex; align-items: center; gap: 8px; }
+  .mtop .keypad { padding: 3px; gap: 4px; }
+  .mtop .keypad button { min-width: 42px; min-height: 36px; padding: 3px 8px 6px; }
+  .mtop .keypad button.on { padding: 5px 8px 4px; }
+  .mtop-trend { flex: 1; min-width: 0; display: grid; font-size: 13px; line-height: 1.35; color: var(--ink-soft); }
+  .mtop-trend span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .mtop-trend b { color: var(--ink); }
+
+  /* one view at a time: the studio (office + news) or a panel */
+  .layout.mobile { display: block; }
+  .layout.show-panel .stage, .layout.show-stage .panel { display: none; }
+  .layout.mobile .stage { overflow: visible; gap: 10px; }
+  .layout.show-stage { padding-top: 10px; }
+  .monitor { --n: 6px; padding: 10px 10px 4px; box-shadow: inset 4px 4px 0 var(--plastic-hi), inset -4px -5px 0 var(--plastic-lo); }
+  .screen { box-shadow: 0 0 0 4px var(--plastic-dk); }
+  .monitor-chin { padding: 10px 0 2px; gap: 8px; }
+  .model { font-size: 20px; line-height: 1; }
+  .stage-tools button { font-size: 18px; padding: 4px 10px 7px; }
+  .paused, .arrange-hint { top: 6px; font-size: 13px; padding: 2px 10px 4px; }
+  .feed { max-height: none; min-height: 0; flex: none; padding: 10px 12px 4px; }
+  .feed ul { -webkit-mask-image: none; mask-image: none; }
+  .feed li { grid-template-columns: 16px 1fr; row-gap: 0; padding: 7px 0; }
+  .feed li small { grid-column: 2; }
+  .feed li > :first-child { grid-row: span 2; align-self: start; margin-top: 7px; }
+  .feed li:last-child { border-bottom: 0; }
+
+  .panel { display: block; margin: 0 -8px; clip-path: none; border-width: 0; box-shadow: none; }
+  .panel-body { padding: 10px 10px 16px; }
+  .panel-body > :first-child { margin-top: 0; }
+
+  /* bottom tab bar */
+  .mnav {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 25;
+    display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 5px;
+    padding: 6px 6px calc(6px + env(safe-area-inset-bottom));
+    background: var(--plastic-lo); border-top: 3px solid var(--ink);
+    box-shadow: inset 0 3px 0 var(--plastic-dk);
+  }
+  .mnav button { position: relative; flex-direction: column; gap: 3px; min-width: 0; padding: 6px 2px 8px; font-size: 16px; line-height: 1; }
+  .mnav button.on { background: var(--plastic); padding: 8px 2px 6px; }
+  .mnav button.on::before, .sheet-grid button.on::before { content: ''; position: absolute; left: 4px; top: 4px; width: 5px; height: 5px; background: var(--red); box-shadow: 0 0 4px var(--red); }
+  .mnav button > span:not(.mnav-badge) { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .mnav button.pulse, .sheet-grid button.pulse { animation: pulse 1s steps(2) infinite; }
+  .mnav-badge { position: absolute; top: 3px; right: 4px; min-width: 16px; padding: 0 4px; font: 700 11px/16px 'Atkinson Hyperlegible', sans-serif; background: var(--red); color: #fff; border: 2px solid var(--ink); }
+  .mnav-badge:has(.icon) { background: none; border: 0; padding: 0; min-width: 0; line-height: 0; }
+
+  /* "More" sheet slides up from behind the tab bar */
+  .sheet-bg { position: fixed; inset: 0; z-index: 24; background: #1b1730a6; display: flex; align-items: flex-end; animation: fade .15s steps(3); }
+  .sheet {
+    width: 100%; max-height: calc(100dvh - 40px); overflow-y: auto;
+    background: var(--plastic); border-top: 3px solid var(--ink); box-shadow: inset 0 3px 0 var(--plastic-hi);
+    padding: 8px 12px calc(86px + env(safe-area-inset-bottom));
+    animation: sheet-up .18s steps(4);
+  }
+  .sheet-grip { width: 48px; height: 5px; margin: 2px auto 12px; background: var(--plastic-dk); }
+  .sheet-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(108px, 1fr)); gap: 8px; }
+  .sheet-grid button { position: relative; flex-direction: column; gap: 5px; padding: 12px 4px 14px; font-size: 19px; }
+  .sheet-grid button.on { background: var(--plastic-lo); padding: 14px 4px 12px; }
+  .sheet-foot { margin-top: 12px; align-items: center; }
+
+  /* toasts sit above the tab bar and never block taps */
+  .toasts { left: 8px; right: 8px; bottom: calc(80px + env(safe-area-inset-bottom)); max-width: none; pointer-events: none; gap: 6px; }
+  .toast { font-size: 14px; padding: 7px 12px 8px; }
+
+  /* modals become bottom sheets, in easy thumb reach */
+  .modal-bg { place-items: end center; padding: 8px 8px calc(8px + env(safe-area-inset-bottom)); }
+  .modal { padding: 14px 16px 18px; max-height: calc(100dvh - 16px); border-top-width: 10px; animation: sheet-up .18s steps(4); }
+  .modal h1 { font-size: 34px; }
+  .modal button.big { width: 100%; }
+  .modal .row.end { flex-wrap: wrap; }
+  .modal .row.end > button { flex: 1 1 auto; }
+  .big-score { font-size: 44px; }
+
+  /* content: tighter cards, bigger touch targets */
+  .card { padding: 10px; }
+  .hint, .coach { padding: 8px 10px; }
+  .cands, .research-grid { gap: 10px; }
+  .chip { padding: 6px 12px 7px; }
+  .chips.small .chip { padding: 2px 9px 3px; }
+  input[type=checkbox] { width: 22px; height: 22px; }
+  input[type=range] { height: 12px; }
+  input[type=range]::-webkit-slider-thumb { width: 22px; height: 30px; }
+  input[type=range]::-moz-range-thumb { width: 18px; height: 26px; }
+  .slider { grid-template-columns: 82px minmax(0, 1fr) 40px; gap: 10px; }
+  .mini-row { grid-template-columns: 92px minmax(0, 1fr); gap: 8px; }
+  .mini-row.wide { grid-template-columns: 118px minmax(0, 1fr); }
+  .region { grid-template-columns: 92px minmax(0, 1fr) auto; gap: 8px; }
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(92px, 1fr)); gap: 6px; }
+  .stats:has(> :nth-child(4)) { grid-template-columns: 1fr 1fr; }
+  .stat { min-width: 0; padding: 4px 9px 5px; }
+  .stat span { font-size: 12px; line-height: 1.25; }
+  .stat b { font-size: 23px; }
+  .row.between:has(> .stats) { flex-wrap: wrap; }
+  .row.between > .stats { flex: 1 1 100%; margin: 0 0 6px; }
+  .scores small { white-space: nowrap; }
+  .row.end { flex-wrap: wrap; }
+  .panel-body .row.end > button { flex: 1 1 auto; }
+  .emp > .row.between { flex-wrap: wrap; }
+  .emp .assign-select { flex: 1 1 100%; }
+  .numfield button { min-width: 34px; min-height: 32px; }
+  .actions select, .emp select, .assign-select { min-width: 0; max-width: 100%; }
+  .select-menu li { padding: 10px 12px; }
+  .select-menu input.select-search { font-size: 16px; } /* under 16px, iOS zooms the page on focus */
+  .segmented { display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); }
+  .segmented button { font-size: 17px; padding: 5px 6px 7px; }
+  .segmented button.on { padding: 7px 6px 5px; }
+  .milestones { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+
+  /* tables turn into stacked rows: text on the left, numbers on the right */
+  .table, .table tbody { display: block; }
+  .table tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-auto-flow: row dense; column-gap: 12px; align-items: center; padding: 8px 2px; border-bottom: 2px dashed var(--plastic-lo); }
+  .table td { display: block; padding: 0; border: 0; grid-column: 1; }
+  .table td.num { grid-column: 2; text-align: right; }
+  .table td:first-child { font-weight: 700; }
+  .table td + td:not(.num) { font-size: 14px; line-height: 1.4; }
+  .table td br { display: none; }
+  .table td br + small::before { content: ' · '; }
+  .table tr.mine { background: #f2c94c55; }
+  .table tr.mine td { background: none; }
+}
+/* phone on its side: HUD on one line so the content keeps the height */
+@media (max-height: 500px) and (pointer: coarse) {
+  .mtop { grid-template-columns: minmax(0, 1fr) minmax(0, auto); align-items: center; padding-top: 4px; padding-bottom: 5px; }
+  .mtop-row { min-width: 0; }
+  .mtop-trend { max-width: 220px; }
+  .layout.show-stage .stage { max-width: 760px; margin: 0 auto; }
+  .mnav { padding-top: 4px; }
+  .mnav button { flex-direction: row; gap: 6px; padding: 5px 4px 7px; }
+  .mnav button.on { padding: 7px 4px 5px; }
+  .app { padding-bottom: calc(60px + env(safe-area-inset-bottom)); }
+  .toasts { bottom: calc(58px + env(safe-area-inset-bottom)); }
+  .sheet { padding-bottom: calc(64px + env(safe-area-inset-bottom)); }
+  .sheet-grid button { flex-direction: row; padding: 8px 6px 10px; }
+  .sheet-grid button.on { padding: 10px 6px 8px; }
+  .sheet-grid .mnav-badge { position: static; }
+}
+/* the smallest phones (320px) */
+@media (max-width: 359px) {
+  .mtop .readout { padding: 3px 5px 4px; }
+  .mtop .readout b { font-size: 18px; }
+  .mtop .readout small { font-size: 10px; }
+  .mtop .keypad button { min-width: 36px; padding: 3px 6px 6px; }
+  .mnav button { font-size: 14px; }
+}
+@keyframes fade { from { opacity: 0; } }
+@keyframes sheet-up { from { transform: translateY(24px); opacity: 0; } }

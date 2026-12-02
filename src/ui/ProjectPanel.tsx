@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { AREAS, ENGINE_COMPONENTS, GAME_FEATURES, GENRE_BY_ID, MARKETING, SIZE_BY_ID, TOPIC_BY_ID, type Area, type SizeId } from '../sim/data'
 import * as E from '../sim/engine'
 import type { ContractOffer, Employee, MmoModel, Project, State } from '../sim/types'
@@ -8,6 +8,7 @@ import { money, num, pct } from './format'
 import { Icon } from './icons'
 import { ask } from './ask'
 import { Select } from './Select'
+import { isMobile } from './useMobile'
 
 export interface Preset { kind: 'sequel' | 'remaster'; ref: number }
 
@@ -129,9 +130,12 @@ function Planner({ s, preset, clearPreset, onDone }: { s: State; preset: Preset 
     setErr(e)
     if (!e) { clearPreset(); onDone() }
   }
+  // on phones the planner opens below the project cards, out of sight: bring it up
+  const plannerRef = useRef<HTMLDivElement>(null)
+  useEffect(() => { if (isMobile()) requestAnimationFrame(() => plannerRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })) }, [])
 
   return (
-    <div className="planner">
+    <div className="planner" ref={plannerRef}>
       <div className="row between">
         <h2>{preset?.kind === 'sequel' ? 'Plan a sequel' : preset?.kind === 'remaster' ? 'Plan a remaster' : 'Plan a new game'}</h2>
         <div className="row">

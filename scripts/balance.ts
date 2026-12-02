@@ -163,6 +163,7 @@ function play(expert: boolean) {
       rows.push({ cash: s.cash, games: s.games.length, score: recent.length ? recent.reduce((a, g) => a + g.score, 0) / recent.length : 0, staff: s.employees.length, fans: s.fans, research: s.research.length, lead: E.engineQuality(E.bestEngine(s).levels) - E.eraLevel(E.year(s)), rpYear, mix: `in: ${fmt(sum('in'))} | out: ${fmt(sum('out'))} | branch games ${E.money(s.games.filter(g => g.studio && !g.indie).reduce((a, g) => a + g.history.slice(-52).reduce((x, y) => x + y, 0), 0))}, indie share ${E.money(s.games.filter(g => g.indie).reduce((a, g) => a + g.history.slice(-52).reduce((x, y) => x + y, 0), 0))}` })
     }
   }
+  if (process.env.SAVE) Bun.write(process.env.SAVE, JSON.stringify(s)) // dump the last run's state, e.g. for UI testing
   return { rows, hardwareYear, bankrupt: s.gameOver, awards: s.awards.filter(a => a.mine).length, total: s.awards.length }
 }
 

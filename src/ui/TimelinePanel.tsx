@@ -32,7 +32,7 @@ export function TimelinePanel({ s }: { s: State }) {
         <h2>Timeline</h2>
         <label className="toggle"><input type="checkbox" checked={rivals} onChange={e => setRivals(e.target.checked)} /> Show rival releases</label>
       </div>
-      <div className="timeline-scroll">
+      <div className="timeline-scroll" ref={el => { if (el && !el.dataset.seen) { el.dataset.seen = '1'; el.scrollLeft = el.scrollWidth } }}>
         <svg width={width} height={CHART_H + lanesH + 24} shapeRendering="crispEdges" role="img" aria-label="Timeline of your games by review score">
           {Array.from({ length: years }, (_, i) => (
             <g key={i}>

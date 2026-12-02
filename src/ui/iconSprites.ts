@@ -52,6 +52,8 @@ const ICONS = {
   down: ['............', '............', '............', '.xxxxxxxxxx.', '..xxxxxxxx..', '...xxxxxx...', '....xxxx....', '.....xx.....', '............', '............', '............', '............'],
   download: ['.....xx.....', '.....xx.....', '.....xx.....', '.....xx.....', '.....xx.....', '..xx.xx.xx..', '...xxxxxx...', '....xxxx....', '.....xx.....', '............', 'xx........xx', 'xxxxxxxxxxxx'],
   upload: ['.....xx.....', '....xxxx....', '...xxxxxx...', '..xx.xx.xx..', '.....xx.....', '.....xx.....', '.....xx.....', '.....xx.....', '.....xx.....', '............', 'xx........xx', 'xxxxxxxxxxxx'],
+  home: ['.....xx.....', '....xxxx....', '...xxxxxx...', '..xxxxxxxx..', '.xxxxxxxxxx.', 'xxxxxxxxxxxx', '.xx......xx.', '.xx......xx.', '.xx..xx..xx.', '.xx..xx..xx.', '.xx..xx..xx.', '.xxxxxxxxxx.'],
+  more: ['............', '.xx..xx..xx.', '.xx..xx..xx.', '............', '............', '.xx..xx..xx.', '.xx..xx..xx.', '............', '............', '.xx..xx..xx.', '.xx..xx..xx.', '............'],
 } satisfies Record<string, readonly string[]>
 
 export type IconName = keyof typeof ICONS

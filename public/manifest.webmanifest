@@ -1,0 +1,13 @@
+{
+  "name": "Game Dev Simulation",
+  "short_name": "Game Dev Sim",
+  "description": "Run a game studio from a garage to a global empire.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#2b2540",
+  "theme_color": "#cbc3b4",
+  "icons": [
+    { "src": "/icon-180.png", "sizes": "180x180", "type": "image/png" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}
