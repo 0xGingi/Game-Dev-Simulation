@@ -75,6 +75,8 @@ export interface ProjectSpec {
 }
 
 export const projectById = (s: State, id: number) => s.projects.find(p => p.id === id)
+/** Game and contract projects use office slots; an engine build is separate R&D and doesn't. */
+export const slotsUsed = (s: State) => s.projects.filter(p => !p.build).length
 export const projectTeam = (s: State, p: Project) => s.employees.filter(e => e.assignment === `dev:${p.id}`)
 
 export function projectCost(s: State, spec: Pick<ProjectSpec, 'size' | 'platforms' | 'kind' | 'features'>) {
@@ -99,7 +101,7 @@ export function publishersFor(s: State, size: SizeId) {
 
 export function canStart(s: State, spec: ProjectSpec): string | null {
   const size = SIZE_BY_ID[spec.size]
-  if (s.projects.length >= maxProjects(s)) return `Your office supports ${maxProjects(s)} project${maxProjects(s) > 1 ? 's' : ''} at once — move to a bigger one.`
+  if (slotsUsed(s) >= maxProjects(s)) return `Your office supports ${maxProjects(s)} project${maxProjects(s) > 1 ? 's' : ''} at once — move to a bigger one.`
   if (!spec.name.trim()) return 'Name your game.'
   if (!spec.platforms.length) return 'Pick at least one platform.'
   if (spec.platforms.length > 3) return 'Max 3 platforms.'
@@ -224,7 +226,7 @@ export function upgradeProjectEngine(s: State, pid: number) {
 
 // ---------- building engines ----------
 export function engineBuildBlocker(s: State, name: string, levels: EngineLevels, team: number[]) {
-  if (s.projects.length >= maxProjects(s)) return 'No free project slot.'
+  if (s.projects.some(p => p.build)) return 'You are already building an engine.'
   if (!team.length) return 'Pick at least one person to build it.'
   return engineDesignBlocker(s, name, levels)
 }
@@ -311,7 +313,7 @@ function devDayFor(s: State, p: Project) {
     out += mine
     if (!p.contract) p.bugs += mine * 0.22 * bugRate(e) * qa * chaos * lessBugs * (p.crunch ? 1.6 : 1)
   }
-  s.rp += out * 0.15 // a first small game still earns enough for a topic
+  s.rp += out * 0.35 // shipping games is the main RP source; a first small game still earns a topic
   if (p.contract) {
     const c = p.contract
     p.progress = Math.min(1, ...Object.entries(c.req).map(([a, need]) => p.points[a as Area] / (need ?? 1)))
@@ -369,8 +371,10 @@ export function releaseProject(s: State, pid: number) {
   endProject(s, p)
   s.lastReview = game.id
   s.fans += Math.round(Math.max(0, critic - 5) * 50 * SIZE_BY_ID[p.size].reach)
+  const lessons = Math.round(25 * critic * SIZE_BY_ID[p.size].reach) // post-mortem: every release teaches something
+  s.rp += lessons
   if (critic >= 8) for (const e of s.employees) e.morale = Math.min(100, e.morale + 10)
-  log(s, `"${game.name}" released to an average review of ${critic.toFixed(1)}.`, critic >= 7 ? 'good' : critic < 5 ? 'bad' : 'info')
+  log(s, `"${game.name}" released to an average review of ${critic.toFixed(1)}. The post-mortem earned ${lessons} RP.`, critic >= 7 ? 'good' : critic < 5 ? 'bad' : 'info')
   pledgeResult(s, critic)
   const cf = p.crowdfund
   if (cf && cf.weeksLeft <= 0) {
@@ -419,7 +423,7 @@ export function refreshOffers(s: State) {
 export function acceptContract(s: State, offerId: number, team: number[]) {
   const o = s.contractOffers.find(x => x.id === offerId)
   if (!o) return 'That offer is gone.'
-  if (s.projects.length >= maxProjects(s)) return 'No free project slot.'
+  if (slotsUsed(s) >= maxProjects(s)) return 'No free project slot.'
   if (!team.length) return 'Pick at least one person.'
   const total = Object.values(o.req).reduce((a, b) => a + (b ?? 0), 0)
   const alloc = Object.fromEntries(AREAS.map(a => [a, (o.req[a] ?? 0) / total])) as Record<Area, number>

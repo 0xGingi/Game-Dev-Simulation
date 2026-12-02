@@ -265,8 +265,8 @@ export const RESEARCH: Research[] = [
     const level = i + 2
     return {
       id: `tech:${c.id}:${level}`, name: `${c.name} ${level}`, desc: `${c.desc} Lets you build engines with ${c.name} level ${level}.`,
-      // ponytail: RP grows ~L^1.5 so it keeps pace with income (which grows ~linearly with the year)
-      rp: Math.round(60 * level ** 1.5), cash: 5000 * level ** 2, minYear: techYear(level),
+      // ponytail: RP grows ~L^1.6 so it keeps pace with income (which grows ~linearly with the year)
+      rp: Math.round(40 * level ** 1.6), cash: 5000 * level ** 2, minYear: techYear(level),
       requires: level > 2 ? `tech:${c.id}:${level - 1}` : c.id === 'network' ? 'netcode' : undefined,
     }
   })),

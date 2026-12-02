@@ -8,6 +8,7 @@ import { act, deleteSlot, exportSave, importSave, listSlots, loadSlot, restart, 
 import { Bar, Spark, Stat } from './bits'
 import { money } from './format'
 import { Icon } from './icons'
+import { Select } from './Select'
 import { ask, askText } from './ask'
 
 const GROUPS: [string, (id: string) => boolean][] = [
@@ -19,11 +20,36 @@ const GROUPS: [string, (id: string) => boolean][] = [
   ['Topics', id => id.startsWith('topic:')],
 ]
 
+/** Assign or remove full-time researchers without going to the Staff tab. */
+function Researchers({ s }: { s: State }) {
+  const team = s.employees.filter(e => e.assignment === 'research')
+  const idle = s.employees.filter(e => e.assignment === 'idle' && !e.away)
+  return (
+    <div className="card">
+      <b><Icon name="flask" /> Researchers</b>
+      <div className="chips">
+        {team.map(e => (
+          <span key={e.id} className="chip on">{e.name}{e.away ? ' (away)' : ''} <small>{Math.round(E.researchRate(s, e) * 7)} RP/wk</small>
+            <button className="x" onClick={() => act(st => E.assign(st, e.id, 'idle'))} aria-label={`Remove ${e.name} from research`}>×</button>
+          </span>
+        ))}
+        {idle.length > 0 && (
+          <Select value="" inline placeholder="+ Assign idle staff…" label="Assign someone to research" onChange={v => act(st => E.assign(st, +v, 'research'))}
+            options={idle.map(e => ({ value: String(e.id), label: e.name, hint: `${Math.round(E.researchRate(s, e) * 7)} RP/wk` }))} />
+        )}
+      </div>
+      {!team.length && <p className="muted small-print">{idle.length ? 'Nobody is researching. Assign someone to earn RP every day.' : 'Nobody is free to research. Hire someone, or move a person here from the Staff tab (each person has a job menu).'}</p>}
+      <p className="muted small-print">Researchers earn more with higher design and tech skills, the Library perk, the Scholar trait and better storage drives.</p>
+    </div>
+  )
+}
+
 export function ResearchPanel({ s }: { s: State }) {
   const rate = s.employees.filter(e => !e.away && e.assignment === 'research').reduce((sum, e) => sum + E.researchRate(s, e), 0) * 7
   return (
     <div>
-      <p className="hint">Earn research points by assigning staff to <b>Research</b> (developing games yields a little too). You have <b>{Math.floor(s.rp)} RP</b>{rate > 0 && <> · +{rate.toFixed(0)}/week from researchers</>}.</p>
+      <p className="hint">You have <b>{Math.floor(s.rp)} RP</b>{rate > 0 && <> · +{rate.toFixed(0)}/week from researchers</>}. Every game you make earns RP as it's developed; researchers earn it full time.</p>
+      <Researchers s={s} />
       {GROUPS.map(([name, match]) => {
         const items = RESEARCH.filter(r => match(r.id) && !E.has(s, r.id))
         if (!items.length) return null

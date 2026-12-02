@@ -465,7 +465,7 @@ function OfferCard({ s, o }: { s: State; o: ContractOffer }) {
   const [picking, setPicking] = useState(false)
   const [team, setTeam] = useState<number[]>(() => benchIds(s))
   const [err, setErr] = useState<string | null>(null)
-  const full = s.projects.length >= E.maxProjects(s)
+  const full = E.slotsUsed(s) >= E.maxProjects(s)
   return (
     <div className="card research">
       <b>{o.title}</b>
@@ -485,13 +485,13 @@ export function ProjectPanel({ s, preset, clearPreset }: { s: State; preset: Pre
   const [planning, setPlanning] = useState(false)
   const [openId, setOpenId] = useState<number | null>(null)
   const slots = E.maxProjects(s)
-  const free = s.projects.length < slots
-  const showPlanner = free && (planning || !!preset || s.projects.length === 0)
+  const free = E.slotsUsed(s) < slots
+  const showPlanner = free && (planning || !!preset || E.slotsUsed(s) === 0)
   const open = openId ?? (s.projects.length === 1 ? s.projects[0].id : null)
   return (
     <div>
       <div className="row between">
-        <h2>Projects <small className="muted">{s.projects.length}/{slots} slots</small></h2>
+        <h2>Projects <small className="muted">{E.slotsUsed(s)}/{slots} slots{s.projects.some(p => p.build) ? ' + engine R&D' : ''}</small></h2>
         {free && !showPlanner && <button className="primary" onClick={() => setPlanning(true)}>+ New game</button>}
       </div>
       {s.projects.map(p => <ProjectCard key={p.id} s={s} p={p} open={open === p.id} onToggle={() => setOpenId(open === p.id ? -1 : p.id)} />)}

@@ -64,7 +64,7 @@ export const contentRate = (s: State, e: Employee) =>
   (skillTotal(e) / 3 / 10) * productivity(s, e) * (s.research.includes('liveops') ? 1.5 : 1) * (trait(e, 'netcoder') ? 1.4 : 1)
 
 export const researchRate = (s: State, e: Employee) =>
-  ((e.design + e.tech) / 2 / 25) * productivity(s, e) * (trait(e, 'scholar') ? 1.5 : 1) * (hasPerk(s, 'library') ? 1.15 : 1) * (1 + pcBonus(s, 'storage'))
+  ((e.design + e.tech) / 2 / 18) * productivity(s, e) * (trait(e, 'scholar') ? 1.5 : 1) * (hasPerk(s, 'library') ? 1.15 : 1) * (1 + pcBonus(s, 'storage'))
 
 // ---------- actions ----------
 export function hire(s: State, id: number) {

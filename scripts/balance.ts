@@ -75,9 +75,9 @@ function maybeEngine(s: State, team: number[], expert: boolean) {
   const best = E.bestEngine(s)
   const gain = E.engineQuality(levels) - E.engineQuality(best.levels)
   const wantsNet = E.unlockedSizes(s).includes('mmo') && levels.network >= 2 && !s.engines.some(e => e.levels.network >= 2)
-  if ((gain < (expert ? 1 : 1.5) && !wantsNet) || s.projects.some(p => p.build) || s.cash < E.engineCost(s, levels) * (expert ? 3 : 5)) return false
+  if ((gain < 1 && !wantsNet) || s.projects.some(p => p.build) || s.cash < E.engineCost(s, levels) * (expert ? 3 : 5)) return false
   if (!expert && !chance(0.3)) return false
-  return !E.startEngineBuild(s, `Engine ${s.engines.length}`, levels, team.slice(0, 8))
+  return !E.startEngineBuild(s, `Engine ${s.engines.length}`, levels, team.slice(0, expert ? 8 : 2))
 }
 
 function monthly(s: State, expert: boolean) {
@@ -147,8 +147,9 @@ function play(expert: boolean) {
     }
     const bench = s.employees.filter(e => e.assignment === 'idle' && !e.away).map(e => e.id)
     const maxP = expert ? E.maxProjects(s) : Math.min(E.maxProjects(s), s.employees.length >= 6 ? 2 : 1)
-    if (bench.length && s.projects.length < maxP) {
-      if (!maybeEngine(s, bench, expert) && !maybeMmo(s, bench, expert) && !planGame(s, bench, expert) && s.contractOffers[0] && s.projects.length < E.maxProjects(s)) E.acceptContract(s, s.contractOffers[0].id, bench)
+    if (bench.length && maybeEngine(s, bench, expert)) bench.length = 0 // engine R&D doesn't take a game slot
+    if (bench.length && E.slotsUsed(s) < maxP) {
+      if (!maybeMmo(s, bench, expert) && !planGame(s, bench, expert) && s.contractOffers[0] && E.slotsUsed(s) < E.maxProjects(s)) E.acceptContract(s, s.contractOffers[0].id, bench)
     }
     if (day % 28 === 0) monthly(s, expert)
     E.tick(s)

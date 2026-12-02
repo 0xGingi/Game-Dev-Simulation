@@ -114,7 +114,7 @@ export function EnginesPanel({ s }: { s: State }) {
       <TechTracks s={s} />
       <h2>Your engines</h2>
       <EngineList s={s} />
-      <h2>Build a new engine <small className="muted">uses a project slot</small></h2>
+      <h2>Build a new engine <small className="muted">needs a team, but not a game slot · one at a time</small></h2>
       <BuildForm s={s} key={s.engines.length} />
     </div>
   )

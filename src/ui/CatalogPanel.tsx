@@ -18,7 +18,7 @@ function GameCard({ s, g, onPlan }: { s: State; g: Game; onPlan: (p: Preset) => 
   const profit = g.revenue - g.cost
   const support = s.employees.filter(e => e.assignment === `support:${g.id}`)
   const idle = s.employees.filter(e => e.assignment === 'idle' && !e.away)
-  const full = s.projects.length >= E.maxProjects(s)
+  const full = E.slotsUsed(s) >= E.maxProjects(s)
   return (
     <div className="card game">
       <div className="row between">
