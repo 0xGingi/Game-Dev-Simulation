@@ -525,3 +525,16 @@ test('MMO upgrade counts networking and tools (Pyro 4.5 → Pyro 5)', () => {
   m.engine = E.engineRef(old)
   expect(now).toBeCloseTo(E.liveRate(s, gm) * (1 + 0.025 / (1 + 0.025 * 3)), 5) // tools 5 vs 4, same team
 })
+
+test('live MMOs can be ported to online-capable platforms and grow their audience', () => {
+  const { s, gm } = liveMmo(22) // Nova Station III (online) is out; Pocket-style handhelds are not online
+  const targets = E.portTargets(s, gm)
+  expect(targets.length).toBeGreaterThan(0)
+  expect(targets.every(p => p.mmo)).toBe(true)
+  const before = E.mmoPotential(s, gm)
+  E.port(s, gm.id, targets[0].id)
+  expect(gm.platforms.some(p => p.id === targets[0].id)).toBe(true)
+  expect(E.mmoPotential(s, gm)).toBeGreaterThan(before)
+  gm.mmo!.online = false
+  expect(E.portTargets(s, gm)).toHaveLength(0)
+})

@@ -2,7 +2,7 @@
 // One tick = one day; most economics run weekly. Other modules are re-exported so the UI imports one place.
 import { ENGINE_COMPONENTS, GENRE_BY_ID, OFFICES, PC_PARTS, PERK_BY_ID, PLATFORMS, RESEARCH_BY_ID, SIZE_BY_ID, TOPIC_BY_ID, eraLevel, pcTierYear } from './data'
 import {
-  DAYS_PER_WEEK, WEEKS_PER_YEAR, genrePop, clamp, defaultPrice, earn, has, inflation, log, office,
+  DAYS_PER_WEEK, WEEKS_PER_YEAR, availablePlatforms, genrePop, clamp, defaultPrice, earn, has, inflation, log, office,
   pick, platformById, pushCapped, HISTORY_WEEKS, platformUsers, rand, reputation, researchAvailable, sround, spend, week, year,
 } from './core'
 import { mmoWeek } from './mmo'
@@ -234,14 +234,19 @@ export function patch(s: State, id: number) {
 
 export const portCost = (s: State, gm: Game, platform: string) =>
   Math.round(SIZE_BY_ID[gm.size].budget * 0.3 + 5000 * SIZE_BY_ID[gm.size].reach + platformById(s, platform).license)
+/** Platforms a game can still be ported to. Live MMOs can only go to online-capable platforms. */
+export const portTargets = (s: State, gm: Game) =>
+  gm.mmo && !gm.mmo.online ? [] : availablePlatforms(s).filter(p => !gm.platforms.some(x => x.id === p.id) && (!gm.mmo || p.mmo))
 export function port(s: State, id: number, platform: string) {
   const gm = gameById(s, id)
-  if (!gm || gm.mmo || gm.platforms.some(x => x.id === platform)) return
+  if (!gm || !portTargets(s, gm).some(p => p.id === platform)) return
   const cost = portCost(s, gm, platform)
   if (s.cash < cost) return
   spend(s, cost, 'production')
   gm.platforms.push({ id: platform, week: week(s), sold: 0 })
-  log(s, `"${gm.name}" was ported to ${platformById(s, platform).name}.`, 'good')
+  log(s, gm.mmo
+    ? `"${gm.name}" launched on ${platformById(s, platform).name}. A new audience can join the world. Watch your server load.`
+    : `"${gm.name}" was ported to ${platformById(s, platform).name}.`, 'good')
 }
 
 // ---------- DLC & post-launch support ----------

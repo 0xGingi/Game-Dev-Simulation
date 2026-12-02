@@ -11,7 +11,7 @@ import { Icon } from './icons'
 import { Select } from './Select'
 
 function GameCard({ s, g, onPlan }: { s: State; g: Game; onPlan: (p: Preset) => void }) {
-  const ports = E.availablePlatforms(s).filter(p => !g.platforms.some(x => x.id === p.id))
+  const ports = E.portTargets(s, g)
   const lastWeek = g.history.at(-1) ?? 0
   const age = E.week(s) - g.releaseWeek
   const profit = g.revenue - g.cost
@@ -53,11 +53,11 @@ function GameCard({ s, g, onPlan }: { s: State; g: Game; onPlan: (p: Preset) => 
           <button disabled={g.bugs < 1 || s.cash < E.patchCost(g)} onClick={() => act(st => E.patch(st, g.id))} title="Fixes 60% of remaining bugs, lifts player sentiment">
             <Icon name="bandage" /> Patch ({Math.round(g.bugs)} bugs) <small>{money(E.patchCost(g))}</small>
           </button>
-          {ports.length > 0 && (
-            <Select value="" inline placeholder="Port to…" label={`Port ${g.name} to another platform`} onChange={v => act(st => E.port(st, g.id, v))}
-              options={ports.map(p => ({ value: p.id, label: p.name, hint: money(E.portCost(s, g, p.id)), disabled: s.cash < E.portCost(s, g, p.id) }))} />
-          )}
         </>}
+        {ports.length > 0 && (
+          <Select value="" inline placeholder="Port to…" label={`Port ${g.name} to another platform`} onChange={v => act(st => E.port(st, g.id, v))}
+            options={ports.map(p => ({ value: p.id, label: p.name, hint: `${money(E.portCost(s, g, p.id))} · ${num(E.platformUsers(s, p))} users`, disabled: s.cash < E.portCost(s, g, p.id) }))} />
+        )}
         <button onClick={() => onPlan({ kind: 'sequel', ref: g.id })} disabled={full} title={full ? 'All project slots are busy' : ''}><Icon name="sequel" /> Make a sequel</button>
         {E.canRemaster(s, g) && <button onClick={() => onPlan({ kind: 'remaster', ref: g.id })} disabled={full}><Icon name="sparkle" /> Remaster</button>}
       </div>

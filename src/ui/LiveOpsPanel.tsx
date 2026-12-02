@@ -218,8 +218,15 @@ function Servers({ s, g }: { s: State; g: Game }) {
 
 function Business({ s, g }: { s: State; g: Game }) {
   const m = g.mmo!
+  const ports = E.portTargets(s, g)
   return (
     <>
+      <h4>Platforms <small className="muted">{g.platforms.map(gp => E.platformById(s, gp.id).name).join(', ')}</small></h4>
+      {ports.length > 0
+        ? <Select value="" inline placeholder="Launch on another platform…" label={`Port ${g.name} to another platform`} onChange={v => act(st => E.port(st, g.id, v))}
+            options={ports.map(p => ({ value: p.id, label: p.name, hint: `${money(E.portCost(s, g, p.id))} · ${num(E.platformUsers(s, p))} users`, disabled: s.cash < E.portCost(s, g, p.id) }))} />
+        : <p className="muted">No other online-capable platforms right now. New consoles arrive over the years.</p>}
+      <p className="muted small-print">Each platform adds its players to the world's potential audience. Add servers to match.</p>
       <h4>Monetization <small className="muted">player pain {pct(Math.min(1, E.monetizationPain(m)))}</small></h4>
       {m.model === 'sub' && (
         <label className="slider"><span>Sub / month</span>
