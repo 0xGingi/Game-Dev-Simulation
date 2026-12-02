@@ -78,7 +78,7 @@ export function projectCost(s: State, spec: Pick<ProjectSpec, 'size' | 'platform
 }
 
 export const canRemaster = (s: State, g: Game) =>
-  !g.mmo && !g.remastered && g.kind !== 'remaster' && g.score >= 6 && week(s) - g.releaseWeek >= WEEKS_PER_YEAR * 6
+  !g.mmo && !g.remastered && !g.openSource && g.kind !== 'remaster' && g.score >= 6 && week(s) - g.releaseWeek >= WEEKS_PER_YEAR * 6
 
 /** Publisher offers available for a project of this size. */
 export function publishersFor(s: State, size: SizeId) {

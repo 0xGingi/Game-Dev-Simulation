@@ -572,3 +572,37 @@ test('typing a big server count buys as many as you can afford', () => {
   E.setServers(s, gm.id, 'na', 2) // scaling down is free
   expect(m.regions.na).toBe(2)
 })
+
+test('open-sourcing a game: fans, free community ports at tail level, no DLC or remaster', () => {
+  const s = rich()
+  const gm = ship(s)
+  expect(E.canOpenSource(s, gm)).toBe(false) // too new
+  s.day += 7 * 52 * 8
+  expect(E.canOpenSource(s, gm)).toBe(true)
+  const fans = s.fans
+  E.openSourceGame(s, gm.id)
+  expect(s.fans).toBeGreaterThan(fans)
+  expect(gm.platforms.length).toBe(E.availablePlatforms(s).length)
+  expect(gm.platforms.every(p => p.week === gm.releaseWeek)).toBe(true) // no launch spike
+  expect(E.portTargets(s, gm)).toHaveLength(0)
+  E.startDlc(s, gm.id)
+  expect(gm.dlc.active).toBe(false)
+  expect(E.canRemaster(s, gm)).toBe(false)
+})
+
+test('open-sourcing an engine: ends licensing, earns community RP, modern engines win fans', () => {
+  const s = rich()
+  s.day = 7 * 52 * 10 // era 3
+  const e = addEngine(s, 3)
+  E.setLicensedEngine(s, e.id)
+  const fans = s.fans
+  E.openSourceEngine(s, e.id)
+  expect(s.licensedEngine).toBeNull()
+  expect(s.fans).toBeGreaterThan(fans)
+  E.setLicensedEngine(s, e.id)
+  expect(s.licensedEngine).toBeNull()
+  expect(E.communityRp(s)).toBe(6)
+  expect(E.openEngineFans(s, s.engines[0])).toBeGreaterThan(0) // starter kit: 2 levels behind still counts a little
+  s.day = 7 * 52 * 30
+  expect(E.openEngineFans(s, s.engines[0])).toBe(0) // hopelessly dated
+})

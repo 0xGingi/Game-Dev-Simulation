@@ -6,6 +6,8 @@ import { act } from '../store'
 import { Bar } from './bits'
 import { money } from './format'
 import { TeamPicker } from './ProjectPanel'
+import { ask } from './ask'
+import { Icon } from './icons'
 
 const SHORT: Record<keyof EngineLevels, string> = { graphics: 'GFX', audio: 'SND', ai: 'AI', physics: 'PHY', network: 'NET', tools: 'TLS' }
 const levelsText = (lv: EngineLevels) => E.COMPONENT_IDS.map(c => `${SHORT[c]} ${lv[c]}`).join(' · ')
@@ -47,13 +49,22 @@ function EngineList({ s }: { s: State }) {
         const inUse = s.projects.filter(p => p.engine.id === en.id).length + s.games.filter(g => g.mmo?.online && g.mmo.engine.id === en.id).length
         return (
           <div key={en.id} className={`card research ${licensed ? 'current' : ''}`}>
-            <b>{en.name}</b>
+            <b>{en.name}{en.openSource && <span className="tag">Open source</span>}</b>
             <small className="muted">{levelsText(en.levels)}</small>
             <p className="muted">Quality {q.toFixed(1)} vs era {era}{q < era - 0.5 ? ' — dated' : ''} · built year {Math.floor(en.built / 52) + 1}{inUse ? ` · used by ${inUse}` : ''}</p>
-            <label className="toggle">
-              <input type="checkbox" checked={licensed} onChange={e => act(st => E.setLicensedEngine(st, e.target.checked ? en.id : null))} />
-              License to rivals <small className="muted">{licensed ? (income ? `~${money(income)}/wk` : 'too dated — no buyers') : ''}</small>
-            </label>
+            {en.openSource
+              ? <small className="muted">Free for everyone. Community patches earn you research while it's your best open engine.</small>
+              : <>
+                  <label className="toggle">
+                    <input type="checkbox" checked={licensed} onChange={e => act(st => E.setLicensedEngine(st, e.target.checked ? en.id : null))} />
+                    License to rivals <small className="muted">{licensed ? (income ? `~${money(income)}/wk` : 'too dated — no buyers') : ''}</small>
+                  </label>
+                  <button className="ghost" onClick={() => ask(
+                    `Open-source ${en.name}? ${E.openEngineFans(s, en) ? `About ${E.openEngineFans(s, en).toLocaleString()} fans cheer, and c` : 'It is too dated to impress anyone, but c'}ommunity patches earn about ${Math.round(2 * q)} RP a week (from your best open engine). It can never be licensed again, and rivals get your tech for free. This cannot be undone.`,
+                    () => act(st => E.openSourceEngine(st, en.id)), { confirmLabel: 'Open-source it', danger: true })}>
+                    <Icon name="gift" /> Open source
+                  </button>
+                </>}
           </div>
         )
       })}

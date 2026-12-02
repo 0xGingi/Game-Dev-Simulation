@@ -57,7 +57,7 @@ export function competition(s: State, gm: Game) {
 
 export function rivalWeek(s: State) {
   const w = week(s)
-  const licenseBoost = s.licensedEngine !== null ? 0.003 : 0
+  const licenseBoost = s.licensedEngine !== null || s.engines.some(e => e.openSource) ? 0.003 : 0 // your tech in their hands
   for (const r of activeRivals(s)) {
     r.skill = clamp(r.skill + 0.0016 + licenseBoost + rand(-0.003, 0.003), 3, 9) // rivals keep pace with rising standards
     if (r.owned) earn(s, subsidiaryIncome(s, r), 'subsidiaries')

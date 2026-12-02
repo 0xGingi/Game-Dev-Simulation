@@ -23,7 +23,7 @@ function GameCard({ s, g, onPlan }: { s: State; g: Game; onPlan: (p: Preset) => 
     <div className="card game">
       <div className="row between">
         <div>
-          <h3>{g.name} {g.mmo && <span className="tag">MMO{g.mmo.online ? '' : ' · offline'}</span>}{g.kind === 'remaster' && <span className="tag">Remaster</span>}</h3>
+          <h3>{g.name} {g.mmo && <span className="tag">MMO{g.mmo.online ? '' : ' · offline'}</span>}{g.kind === 'remaster' && <span className="tag">Remaster</span>}{g.openSource && <span className="tag">Open source</span>}</h3>
           <p className="muted">{SIZE_BY_ID[g.size].name} {TOPIC_BY_ID[g.topic].name} {GENRE_BY_ID[g.genre].name} · {age} weeks on sale{g.entry > 1 ? ` · entry #${g.entry} in series` : ''}</p>
           <div className="chips small">
             {g.platforms.map(p => { const pl = E.platformById(s, p.id); return <span key={p.id} className="chip on" style={{ '--c': pl.color } as React.CSSProperties}>{pl.name}</span> })}
@@ -61,9 +61,17 @@ function GameCard({ s, g, onPlan }: { s: State; g: Game; onPlan: (p: Preset) => 
         )}
         <button onClick={() => onPlan({ kind: 'sequel', ref: g.id })} disabled={full} title={full ? 'All project slots are busy' : ''}><Icon name="sequel" /> Make a sequel</button>
         {E.canRemaster(s, g) && <button onClick={() => onPlan({ kind: 'remaster', ref: g.id })} disabled={full}><Icon name="sparkle" /> Remaster</button>}
+        {E.canOpenSource(s, g) && (
+          <button className="ghost" title="Release the source code to the community" onClick={() => ask(
+            `Open-source "${g.name}"? You gain about ${E.openGameFans(g).toLocaleString()} fans, the community ports it to every platform for free (now and in future), and its long tail sells 50% more. You can no longer make DLC or a remaster for it. This cannot be undone.`,
+            () => act(st => E.openSourceGame(st, g.id)), { confirmLabel: 'Open-source it', danger: true })}>
+            <Icon name="gift" /> Open source
+          </button>
+        )}
       </div>
       {!g.mmo && <EsportsBox s={s} g={g} />}
-      {!g.mmo && (
+      {!g.mmo && g.openSource && <p className="muted small-print">Open source: the community keeps this game alive and ports it to new platforms as they launch.</p>}
+      {!g.mmo && !g.openSource && (
         <div className="support">
           <div className="row between">
             <b>Post-launch support</b>

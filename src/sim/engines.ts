@@ -80,7 +80,24 @@ export function licensingIncome(s: State) {
 }
 export function setLicensedEngine(s: State, id: number | null) {
   const e = engineById(s, id)
+  if (e?.openSource) return // it's free; nobody pays for it
   s.licensedEngine = e ? e.id : null
   log(s, e ? `${e.name} is now available for licensing. Rivals will get better tech too.` : 'Engine licensing ended.')
 }
+
+// ---------- open source ----------
+/** Fans won by open-sourcing an engine: only engines near the state of the art impress anyone. */
+export const openEngineFans = (s: State, e: Engine) => Math.round(2000 * Math.max(0, engineQuality(e.levels) - eraLevel(year(s)) + 3) ** 2)
+/** Weekly RP from community patches to your best open-source engine. */
+export const communityRp = (s: State) => 2 * Math.max(0, ...s.engines.filter(e => e.openSource).map(e => engineQuality(e.levels)))
+export function openSourceEngine(s: State, id: number) {
+  const e = engineById(s, id)
+  if (!e || e.openSource) return
+  const fans = openEngineFans(s, e)
+  e.openSource = true
+  if (s.licensedEngine === id) s.licensedEngine = null
+  s.fans += fans
+  log(s, `${e.name} is now open source.${fans ? ` ${fans.toLocaleString()} developers and players cheer.` : ''} Community patches will earn you research; rivals can use it too.`, 'good')
+}
+
 export { eraLevel }

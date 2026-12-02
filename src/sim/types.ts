@@ -92,7 +92,7 @@ export interface Console {
 
 /** Engine component levels (Graphics, Audio, AI, Physics, Networking, Tools). */
 export type EngineLevels = Record<'graphics' | 'audio' | 'ai' | 'physics' | 'network' | 'tools', number>
-export interface Engine { id: number; name: string; levels: EngineLevels; built: number }
+export interface Engine { id: number; name: string; levels: EngineLevels; built: number; openSource?: boolean }
 /** The engine a project or world is built on (a snapshot, so later engine builds don't change it). */
 export interface EngineRef { id: number; name: string; levels: EngineLevels }
 
@@ -136,7 +136,7 @@ export interface Project {
   ads: Record<string, number> // marketing campaigns run, by type (each type has a per-project cap)
 }
 
-export interface GamePlatform { id: string; week: number; sold: number }
+export interface GamePlatform { id: string; week: number; sold: number; community?: boolean } // community: fan port of an open-source game
 
 export interface Game {
   id: number
@@ -171,6 +171,7 @@ export interface Game {
   bumpWeek: number // last time something reignited sales (DLC, award, streamer...)
   bumpSize: number
   modTools: boolean
+  openSource?: boolean // community keeps it alive: ports to every platform, fatter long tail; no more DLC/remasters
   remastered: boolean
   awards: string[]
   mmo?: Mmo

@@ -8,7 +8,7 @@ import {
 import { mmoWeek } from './mmo'
 import { competition, rivalWeek, seedRivals, yearEndAwards } from './rivals'
 import { rollEvent } from './events'
-import { allLevels, licensingIncome, starterEngine } from './engines'
+import { allLevels, communityRp, licensingIncome, starterEngine } from './engines'
 import { eraMult, goalsWeek, newGoals, rollEra } from './goals'
 import { hardwareWeek } from './hardware'
 import { checkMilestones } from './milestones'
@@ -174,7 +174,7 @@ export function weeklySales(s: State, gm: Game) {
   const size = SIZE_BY_ID[gm.size]
   const appeal = (gm.userScore / 10) ** 3
   // Classics keep selling: tail floor rises with quality; digital storefronts and mod scenes fatten it.
-  const tail = (0.012 + 0.05 * (gm.userScore / 10) ** 2) * (has(s, 'digital') ? 2 : 1) * (gm.modTools ? 1.6 : 1) * (gm.esports ? 1.4 : 1)
+  const tail = (0.012 + 0.05 * (gm.userScore / 10) ** 2) * (has(s, 'digital') ? 2 : 1) * (gm.modTools ? 1.6 : 1) * (gm.esports ? 1.4 : 1) * (gm.openSource ? 1.5 : 1)
   const decay = 2 + gm.userScore * 0.9
   const onSale = gm.discountWeeks > 0
   const price = onSale ? gm.price * 0.5 : gm.price
@@ -193,7 +193,8 @@ export function weeklySales(s: State, gm: Game) {
     const potential = audience * appeal * 0.15 * size.reach * series
     const saturation = Math.max(0.2, 1 - gp.sold / Math.max(1, potential)) // ponytail: floor = new players keep discovering it
     const fanBoost = 1 + 0.35 * Math.log10(1 + s.fans / 5000) * Math.exp(-age / 4) // ponytail: log keeps the fan loop from snowballing
-    const u = sround(audience * appeal * 0.012 * size.reach * series * curve * hype * fanBoost * bump * saturation * priceMult * eraMult(s, gm, gp.id) * rand(0.9, 1.1))
+    const fanPort = gp.community ? 0.15 : 1 // fan-made ports reach a small slice of an official release
+    const u = sround(audience * appeal * 0.012 * size.reach * series * curve * hype * fanBoost * bump * saturation * priceMult * eraMult(s, gm, gp.id) * fanPort * rand(0.9, 1.1))
     gp.sold += u
     units += u
   }
@@ -233,6 +234,26 @@ export function patch(s: State, id: number) {
 }
 
 /** Every missing port across the catalog, newest games first. */
+// ---------- open source ----------
+export const OPEN_SOURCE_AGE = WEEKS_PER_YEAR * 2
+export const canOpenSource = (s: State, gm: Game) => !gm.openSource && !gm.mmo?.online && week(s) - gm.releaseWeek >= OPEN_SOURCE_AGE
+export const openGameFans = (gm: Game) => Math.round(500 + gm.units * 0.03 * (gm.userScore / 10) ** 2)
+/** Fans port open-source games to every platform. They sell at tail level there: no launch spike. */
+function communityPorts(s: State, gm: Game) {
+  if (gm.mmo) return
+  for (const p of availablePlatforms(s)) if (!gm.platforms.some(x => x.id === p.id)) gm.platforms.push({ id: p.id, week: gm.releaseWeek, sold: 0, community: true })
+}
+export function openSourceGame(s: State, id: number) {
+  const gm = gameById(s, id)
+  if (!gm || !canOpenSource(s, gm)) return
+  const fans = openGameFans(gm)
+  gm.openSource = true
+  gm.dlc = { ...gm.dlc, active: false, auto: false }
+  s.fans += fans
+  communityPorts(s, gm)
+  log(s, `"${gm.name}" is now open source. ${fans.toLocaleString()} new fans, and the community is porting it everywhere.`, 'good')
+}
+
 export const allPorts = (s: State) => [...s.games].sort((a, b) => b.releaseWeek - a.releaseWeek)
   .flatMap(gm => portTargets(s, gm).map(p => ({ game: gm.id, platform: p.id, cost: portCost(s, gm, p.id) })))
 /** Port everything that's missing, newest games first, skipping what you can't afford. */
@@ -246,7 +267,7 @@ export const portCost = (s: State, gm: Game, platform: string) =>
   Math.round(SIZE_BY_ID[gm.size].budget * 0.3 + 5000 * SIZE_BY_ID[gm.size].reach + platformById(s, platform).license)
 /** Platforms a game can still be ported to. Live MMOs can only go to online-capable platforms. */
 export const portTargets = (s: State, gm: Game) =>
-  gm.mmo && !gm.mmo.online ? [] : availablePlatforms(s).filter(p => !gm.platforms.some(x => x.id === p.id) && (!gm.mmo || p.mmo))
+  gm.openSource || (gm.mmo && !gm.mmo.online) ? [] : availablePlatforms(s).filter(p => !gm.platforms.some(x => x.id === p.id) && (!gm.mmo || p.mmo))
 export function port(s: State, id: number, platform: string, quiet = false) {
   const gm = gameById(s, id)
   if (!gm || !portTargets(s, gm).some(p => p.id === platform)) return
@@ -264,7 +285,7 @@ export const MAX_DLC = 6
 export const dlcCost = (s: State, gm: Game) => Math.round(8000 * SIZE_BY_ID[gm.size].reach * (1 + 0.05 * (year(s) - 1)))
 export function startDlc(s: State, id: number, auto = false) {
   const gm = gameById(s, id)
-  if (!gm || gm.mmo || gm.dlc.active || gm.dlc.count >= MAX_DLC || s.cash < dlcCost(s, gm)) return
+  if (!gm || gm.mmo || gm.openSource || gm.dlc.active || gm.dlc.count >= MAX_DLC || s.cash < dlcCost(s, gm)) return
   spend(s, dlcCost(s, gm), 'production')
   gm.dlc = { ...gm.dlc, active: true, progress: 0, need: Math.round(25 * SIZE_BY_ID[gm.size].reach * (1 + gm.dlc.count * 0.3)) }
   log(s, auto ? `The support team starts on DLC ${gm.dlc.count + 1} for "${gm.name}".` : `DLC ${gm.dlc.count + 1} for "${gm.name}" is in production. Assign a support team in Staff.`)
@@ -368,6 +389,7 @@ function weekTick(s: State) {
       s.fans += Math.round(units * 0.01 * (gm.userScore / 10) ** 2)
     }
     if (!gm.mmo) supportWeek(s, gm)
+    if (gm.openSource) communityPorts(s, gm)
     esportsWeek(s, gm)
     if (gm.discountWeeks > 0) gm.discountWeeks--
     if (gm.discountCooldown > 0) gm.discountCooldown--
@@ -376,6 +398,7 @@ function weekTick(s: State) {
 
   rivalWeek(s)
   if (s.licensedEngine !== null) earn(s, licensingIncome(s), 'licensing')
+  s.rp += communityRp(s)
   for (const e of teamOn(s, 'contract')) earn(s, (skillTotal(e) / 3) * 30 * productivity(s, e) * inflation(s), 'contract')
 
   spend(s, s.employees.reduce((sum, e) => sum + e.salary, 0), 'salaries')
