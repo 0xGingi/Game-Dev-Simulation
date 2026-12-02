@@ -9,6 +9,7 @@ import { EsportsBox } from './EsportsBox'
 import type { Preset } from './ProjectPanel'
 import { Icon } from './icons'
 import { Select } from './Select'
+import { ask } from './ask'
 
 function GameCard({ s, g, onPlan }: { s: State; g: Game; onPlan: (p: Preset) => void }) {
   const ports = E.portTargets(s, g)
@@ -94,6 +95,8 @@ export function CatalogPanel({ s, onPlan }: { s: State; onPlan: (p: Preset) => v
   if (!s.games.length) return <p className="empty">No games released yet. Your catalog will keep earning long after launch.</p>
   const weekly = s.games.reduce((sum, g) => sum + (g.history.at(-1) ?? 0), 0)
   const tail = s.games.filter(g => E.week(s) - g.releaseWeek > 26).reduce((sum, g) => sum + (g.history.at(-1) ?? 0), 0)
+  const todo = E.allPorts(s)
+  const cost = todo.reduce((sum, x) => sum + x.cost, 0)
   const key = { new: (g: Game) => g.releaseWeek, week: (g: Game) => g.history.at(-1) ?? 0, score: (g: Game) => g.score, revenue: (g: Game) => g.revenue }[sort]
   return (
     <div>
@@ -104,6 +107,13 @@ export function CatalogPanel({ s, onPlan }: { s: State; onPlan: (p: Preset) => v
         <Stat label="Lifetime revenue">{money(s.games.reduce((sum, g) => sum + g.revenue, 0))}</Stat>
       </div>
       <div className="row end">
+        {todo.length > 0 && (
+          <button onClick={() => ask(
+            `Port ${todo.length} missing version${todo.length > 1 ? 's' : ''} for ${money(cost)}?${cost > s.cash ? ' You can’t afford all of them: newest games go first and the rest are skipped.' : ''}`,
+            () => act(st => E.portAll(st)), { confirmLabel: 'Port all' })}>
+            <Icon name="box" /> Port all to every platform <small>{todo.length} · {money(cost)}</small>
+          </button>
+        )}
         <span className="muted">Sort</span>
         <Select<typeof sort> value={sort} inline label="Sort games" onChange={setSort}
           options={[{ value: 'new', label: 'Newest' }, { value: 'week', label: 'This week' }, { value: 'score', label: 'Score' }, { value: 'revenue', label: 'Lifetime revenue' }]} />

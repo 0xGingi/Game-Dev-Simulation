@@ -232,19 +232,29 @@ export function patch(s: State, id: number) {
   log(s, `Patch 1.${gm.patches} for "${gm.name}" fixed ${Math.round(fixed)} bugs. Player sentiment improves.`, 'good')
 }
 
+/** Every missing port across the catalog, newest games first. */
+export const allPorts = (s: State) => [...s.games].sort((a, b) => b.releaseWeek - a.releaseWeek)
+  .flatMap(gm => portTargets(s, gm).map(p => ({ game: gm.id, platform: p.id, cost: portCost(s, gm, p.id) })))
+/** Port everything that's missing, newest games first, skipping what you can't afford. */
+export function portAll(s: State) {
+  let n = 0
+  for (const x of allPorts(s)) if (s.cash >= x.cost) { port(s, x.game, x.platform, true); n++ }
+  if (n) log(s, `Ported ${n} game${n > 1 ? 's' : ''} across your platforms.`, 'good')
+  return n
+}
 export const portCost = (s: State, gm: Game, platform: string) =>
   Math.round(SIZE_BY_ID[gm.size].budget * 0.3 + 5000 * SIZE_BY_ID[gm.size].reach + platformById(s, platform).license)
 /** Platforms a game can still be ported to. Live MMOs can only go to online-capable platforms. */
 export const portTargets = (s: State, gm: Game) =>
   gm.mmo && !gm.mmo.online ? [] : availablePlatforms(s).filter(p => !gm.platforms.some(x => x.id === p.id) && (!gm.mmo || p.mmo))
-export function port(s: State, id: number, platform: string) {
+export function port(s: State, id: number, platform: string, quiet = false) {
   const gm = gameById(s, id)
   if (!gm || !portTargets(s, gm).some(p => p.id === platform)) return
   const cost = portCost(s, gm, platform)
   if (s.cash < cost) return
   spend(s, cost, 'production')
   gm.platforms.push({ id: platform, week: week(s), sold: 0 })
-  log(s, gm.mmo
+  if (!quiet) log(s, gm.mmo
     ? `"${gm.name}" launched on ${platformById(s, platform).name}. A new audience can join the world. Watch your server load.`
     : `"${gm.name}" was ported to ${platformById(s, platform).name}.`, 'good')
 }

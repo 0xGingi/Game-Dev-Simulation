@@ -538,3 +538,16 @@ test('live MMOs can be ported to online-capable platforms and grow their audienc
   gm.mmo!.online = false
   expect(E.portTargets(s, gm)).toHaveLength(0)
 })
+
+test('port all: fills every missing platform, newest first, within budget', () => {
+  const s = rich()
+  ship(s); ship(s)
+  s.day = 7 * 52 * 8 // more platforms are out
+  const todo = E.allPorts(s)
+  expect(todo.length).toBeGreaterThan(2)
+  s.cash = todo[0].cost + 1 // only the first (newest game) is affordable
+  expect(E.portAll(s)).toBe(1)
+  s.cash = 1e9
+  E.portAll(s)
+  expect(E.allPorts(s)).toHaveLength(0)
+})
