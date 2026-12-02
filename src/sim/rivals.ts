@@ -112,6 +112,7 @@ export function yearEndAwards(s: State) {
     }
   }
   s.awards.push(...won)
+  let boost = 0 // share of fans gained, summed over awards
   for (const a of won.filter(a => a.mine)) {
     const gm = s.games.find(g => g.name === a.game && g.releaseWeek >= w - WEEKS_PER_YEAR)
     const big = a.title === 'Game of the Year'
@@ -120,9 +121,11 @@ export function yearEndAwards(s: State) {
       gm.bumpWeek = w
       gm.bumpSize = big ? 2 : 0.8
     }
-    s.fans += Math.round(s.fans * (big ? 0.2 : 0.05) + (big ? 5000 : 1000))
+    boost += big ? 0.06 : 0.015
+    s.fans += big ? 5000 : 1000
     if (big) for (const e of s.employees) e.morale = Math.min(100, e.morale + 15)
   }
+  s.fans += Math.round(s.fans * Math.min(0.1, boost)) // ponytail: capped, or award sweeps compound fans exponentially
   const mine = won.filter(a => a.mine)
   log(s, `Year ${y} awards: Game of the Year goes to "${goty.name}" by ${goty.studio}.${mine.length ? ` You won ${mine.length} award${mine.length > 1 ? 's' : ''}!` : ''}`, mine.length ? 'good' : 'info', mine.length ? 'trophy' : undefined)
 }

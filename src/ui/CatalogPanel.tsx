@@ -23,11 +23,12 @@ function GameCard({ s, g, onPlan }: { s: State; g: Game; onPlan: (p: Preset) => 
     <div className="card game">
       <div className="row between">
         <div>
-          <h3>{g.name} {g.mmo && <span className="tag">MMO{g.mmo.online ? '' : ' · offline'}</span>}{g.kind === 'remaster' && <span className="tag">Remaster</span>}{g.openSource && <span className="tag">Open source</span>}</h3>
+          <h3>{g.name} {g.mmo && <span className="tag">MMO{g.mmo.online ? '' : ' · offline'}</span>}{g.kind === 'remaster' && <span className="tag">Remaster</span>}{g.openSource && <span className="tag">Open source</span>}{E.inService(s, g) && <span className="tag">In {s.service!.name}</span>}</h3>
           <p className="muted">{SIZE_BY_ID[g.size].name} {TOPIC_BY_ID[g.topic].name} {GENRE_BY_ID[g.genre].name} · {age} weeks on sale{g.entry > 1 ? ` · entry #${g.entry} in series` : ''}</p>
           <div className="chips small">
             {g.platforms.map(p => { const pl = E.platformById(s, p.id); return <span key={p.id} className="chip on" style={{ '--c': pl.color } as React.CSSProperties}>{pl.name}</span> })}
-            {g.pubName && <span className="chip">{g.pubName} · {pct(g.pubCut)}</span>}
+            {g.indie ? <span className="chip">Published · made by {g.studio} · you keep {pct(1 - g.pubCut)}</span> : g.pubName && <span className="chip">{g.pubName} · {pct(g.pubCut)}</span>}
+            {g.studio && !g.indie && <span className="chip">Made by {g.studio}</span>}
             {g.modTools && <span className="chip on"><Icon name="wrench" size={14} /> Mod tools</span>}
             {g.dlc.count > 0 && <span className="chip on">{g.dlc.count} DLC</span>}
             {g.awards.map(a => <span key={a} className="chip on award"><Icon name="trophy" size={14} /> {a}</span>)}
@@ -59,7 +60,7 @@ function GameCard({ s, g, onPlan }: { s: State; g: Game; onPlan: (p: Preset) => 
           <Select value="" inline placeholder="Port to…" label={`Port ${g.name} to another platform`} onChange={v => act(st => E.port(st, g.id, v))}
             options={ports.map(p => ({ value: p.id, label: p.name, hint: `${money(E.portCost(s, g, p.id))} · ${num(E.platformUsers(s, p))} users`, disabled: s.cash < E.portCost(s, g, p.id) }))} />
         )}
-        <button onClick={() => onPlan({ kind: 'sequel', ref: g.id })} disabled={full} title={full ? 'All project slots are busy' : ''}><Icon name="sequel" /> Make a sequel</button>
+        {!g.indie && <button onClick={() => onPlan({ kind: 'sequel', ref: g.id })} disabled={full} title={full ? 'All project slots are busy' : ''}><Icon name="sequel" /> Make a sequel</button>}
         {E.canRemaster(s, g) && <button onClick={() => onPlan({ kind: 'remaster', ref: g.id })} disabled={full}><Icon name="sparkle" /> Remaster</button>}
         {E.canOpenSource(s, g) && (
           <button className="ghost" title="Release the source code to the community" onClick={() => ask(
@@ -71,7 +72,7 @@ function GameCard({ s, g, onPlan }: { s: State; g: Game; onPlan: (p: Preset) => 
       </div>
       {!g.mmo && <EsportsBox s={s} g={g} />}
       {!g.mmo && g.openSource && <p className="muted small-print">Open source: the community keeps this game alive and ports it to new platforms as they launch.</p>}
-      {!g.mmo && !g.openSource && (
+      {!g.mmo && !g.openSource && !g.indie && (
         <div className="support">
           <div className="row between">
             <b>Post-launch support</b>

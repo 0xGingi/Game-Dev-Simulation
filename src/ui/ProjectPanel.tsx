@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { AREAS, ENGINE_COMPONENTS, GENRE_BY_ID, MARKETING, SIZE_BY_ID, TOPIC_BY_ID, type Area, type SizeId } from '../sim/data'
+import { AREAS, ENGINE_COMPONENTS, GAME_FEATURES, GENRE_BY_ID, MARKETING, SIZE_BY_ID, TOPIC_BY_ID, type Area, type SizeId } from '../sim/data'
 import * as E from '../sim/engine'
 import type { ContractOffer, Employee, MmoModel, Project, State } from '../sim/types'
 import { act } from '../store'
@@ -99,6 +99,8 @@ function Planner({ s, preset, clearPreset, onDone }: { s: State; preset: Preset 
   const [mmoModel, setMmoModel] = useState<MmoModel>('sub')
   const [publisher, setPublisher] = useState<string>('')
   const [engineId, setEngineId] = useState<number | null>(null)
+  const [features, setFeatures] = useState<string[]>([])
+  const [crowdfund, setCrowdfund] = useState(false)
   const [team, setTeam] = useState<number[]>(() => benchIds(s))
   const [err, setErr] = useState<string | null>(null)
 
@@ -109,7 +111,10 @@ function Planner({ s, preset, clearPreset, onDone }: { s: State; preset: Preset 
     platforms: platforms.filter(id => plats.some(p => p.id === id)), alloc, mmoModel,
     kind: preset?.kind ?? 'new', ref: ref?.id ?? null, publisher: publisher || null, team,
     engineId: engineId ?? E.bestEngine(s, genre, size === 'mmo').id,
+    features, crowdfund: crowdfund && preset?.kind !== 'remaster' && !publisher,
   }
+  const engineLevels = (s.engines.find(en => en.id === spec.engineId) ?? E.bestEngine(s)).levels
+  const slots = E.featureSlots(s, spec.size)
   const era = E.eraLevel(E.year(s))
   const pubs = E.publishersFor(s, spec.size)
   const deal = pubs.find(p => p.id === publisher)
@@ -192,6 +197,32 @@ function Planner({ s, preset, clearPreset, onDone }: { s: State; preset: Preset 
             ))}
           </div>
         </fieldset>
+      )}
+      <fieldset>
+        <legend>Features ({features.length}/{slots}) <small className="muted">each adds budget and time; reviewers reward ones that suit the genre</small></legend>
+        <div className="chips">
+          {GAME_FEATURES.filter(f => !f.minYear || f.minYear <= E.year(s)).map(f => {
+            const on = features.includes(f.id)
+            const why = E.gameFeatureBlocker(s, f, engineLevels)
+            const fit = E.featureFit(f, genre)
+            const full = !on && features.length >= slots
+            const fitWord = analytics ? (fit >= 0.03 ? 'great fit' : fit < 0 ? 'odd fit' : 'neutral') : null
+            return (
+              <label key={f.id} className={`chip ${on ? 'on' : ''} ${why || full ? 'disabled' : ''}`} title={`${f.desc}${why ? ` (${why})` : ''}`}
+                style={fitWord ? ({ '--c': fit >= 0.03 ? 'var(--good)' : fit < 0 ? 'var(--bad)' : 'var(--accent)' } as React.CSSProperties) : undefined}>
+                <input type="checkbox" checked={on} disabled={(!!why || full) && !on} onChange={() => setFeatures(on ? features.filter(x => x !== f.id) : [...features, f.id])} />
+                {f.name} <small>{why ?? [fitWord, `+${Math.round(f.cost * 100)}% budget`, `${f.time >= 0 ? '+' : ''}${Math.round(f.time * 100)}% time`].filter(Boolean).join(' · ')}</small>
+              </label>
+            )
+          })}
+        </div>
+        {!analytics && <p className="muted small-print">Research Player Analytics to see which features suit the genre.</p>}
+      </fieldset>
+      {E.has(s, 'crowdfunding') && preset?.kind !== 'remaster' && (
+        <label className="toggle">
+          <input type="checkbox" checked={crowdfund} disabled={!!publisher} onChange={e => setCrowdfund(e.target.checked)} />
+          Crowdfund it <small className="muted">a 4-week backer campaign raises cash from fans and hype. Backers expect it on time and good (7+), or they turn on you.{publisher ? ' Not with a publisher.' : ''}</small>
+        </label>
       )}
       <fieldset>
         <legend>Publishing</legend>
@@ -281,6 +312,48 @@ function EngineRow({ s, p }: { s: State; p: Project }) {
   )
 }
 
+/** Playtests, early access and crowdfunding status for a game in development. */
+function ProductionTools({ s, p }: { s: State; p: Project }) {
+  const pt = E.playtestBlocker(s, p)
+  const ea = E.earlyAccessBlocker(s, p)
+  const cf = p.crowdfund
+  const showPt = E.has(s, 'playtesting')
+  const showEa = E.has(s, 'earlyaccess') && p.size !== 'mmo'
+  if (!showPt && !showEa && !cf) return null
+  return (
+    <div className="production">
+      {showPt && (
+        <div>
+          <button className="small" disabled={!!pt} title={pt ?? ''} onClick={() => act(st => E.playtest(st, p.id))}>
+            <Icon name="flask" size={14} /> Playtest <small>{pt && pt !== 'Not enough cash' ? pt : money(E.playtestCost(s, p))}</small>
+          </button>
+          {p.playtest && (
+            <p className="small-print">
+              Testers predict <b>{p.playtest.score.toFixed(1)}</b> if it shipped today <small className="muted">({E.week(s) - p.playtest.week} wk ago)</small>
+              <br /><small className="muted">{p.playtest.notes.join(' · ')}</small>
+            </p>
+          )}
+        </div>
+      )}
+      {showEa && (
+        <div>
+          {p.earlyAccess
+            ? <p className="small-print"><b>In early access</b> · {num(p.earlyAccess.units)} players · {money(p.earlyAccess.revenue)} so far · feedback +{Math.round(p.earlyAccess.boost * 100)}% content <small className="muted">(launch hype will be smaller)</small></p>
+            : <button className="small" disabled={!!ea} title={ea ?? ''} onClick={() => ask(`Launch "${p.name}" in early access? It earns money while you finish it, and player feedback adds content, but the full launch will have less hype.`, () => act(st => E.startEarlyAccess(st, p.id)), { confirmLabel: 'Launch early access' })}>
+                <Icon name="rocket" size={14} /> Early access <small>{ea ?? 'sell it unfinished'}</small>
+              </button>}
+        </div>
+      )}
+      {cf && (
+        <p className="small-print">
+          <b>Crowdfunding</b> · {cf.weeksLeft > 0 ? `${cf.weeksLeft} week${cf.weeksLeft > 1 ? 's' : ''} left · ${money(cf.raised)} pledged so far` : `${num(cf.backers)} backers raised ${money(cf.raised)}`}
+          {' · '}<span className={E.week(s) > cf.promise ? 'error' : 'muted'}>promised by week {cf.promise}{E.week(s) > cf.promise ? ' — late!' : ` (${cf.promise - E.week(s)} wk left)`}</span>
+        </p>
+      )}
+    </div>
+  )
+}
+
 function ProjectDetail({ s, p }: { s: State; p: Project }) {
   const size = SIZE_BY_ID[p.size]
   const team = E.teamOn(s, `dev:${p.id}`)
@@ -317,7 +390,9 @@ function ProjectDetail({ s, p }: { s: State; p: Project }) {
         {p.kind !== 'new' && ref && <span className="chip on">{p.kind === 'sequel' ? 'Sequel to' : 'Remaster of'} {ref.name}</span>}
         {p.publisher && <span className="chip on">{p.publisher.name} · {pct(p.publisher.cut)} cut</span>}
         {p.overpromised && <span className="chip on" style={{ '--c': 'var(--bad)' } as React.CSSProperties}>Big promises made</span>}
+        {p.features?.map(id => <span key={id} className="chip">{GAME_FEATURES.find(f => f.id === id)?.name ?? id}</span>)}
       </div>
+      <ProductionTools s={s} p={p} />
       {p.phase === 'dev' && <p className="muted">~{Number.isFinite(left) ? Math.ceil(left / 7) : '∞'} weeks left at this team size</p>}
       <h3>Team <small className="muted">{team.length} working · ideal {size.idealTeam}{team.length > size.idealTeam * 1.5 ? ' · too many cooks!' : ''}</small></h3>
       <TeamRow s={s} p={p} />

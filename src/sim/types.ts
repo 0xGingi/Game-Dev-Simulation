@@ -12,7 +12,7 @@ export interface Employee {
   morale: number // 0-100
   energy: number // 0-100
   assignment: Assignment
-  away: null | { kind: 'vacation' | 'training' | 'conference'; days: number; skill?: Skill }
+  away: null | { kind: 'vacation' | 'training' | 'conference' | 'strike'; days: number; skill?: Skill }
   founder?: boolean
   traits: string[]
   look: { skin: string; hair: string; shirt: string }
@@ -134,6 +134,10 @@ export interface Project {
   publisher: Deal | null
   overpromised: boolean
   ads: Record<string, number> // marketing campaigns run, by type (each type has a per-project cap)
+  features?: string[] // picked game features (see GAME_FEATURES)
+  playtest?: { week: number; score: number; notes: string[] } | null
+  earlyAccess?: { since: number; units: number; revenue: number; boost: number } | null
+  crowdfund?: { weeksLeft: number; raised: number; backers: number; promise: number } | null
 }
 
 export interface GamePlatform { id: string; week: number; sold: number; community?: boolean } // community: fan port of an open-source game
@@ -176,7 +180,32 @@ export interface Game {
   awards: string[]
   mmo?: Mmo
   esports?: Esports
+  features?: string[]
+  studio?: string // made by someone else: an indie you published or one of your branch studios
+  indie?: boolean // published indie game: their IP, so no sequels/remasters/DLC/open-sourcing
 }
+
+// ---------- expansion: publishing, branches, media, services, stock, legacy ----------
+export interface Pitch {
+  id: number; studio: string; title: string; genre: string; topic: string; size: 'small' | 'medium' | 'large'
+  quality: number // the real review score it will get (hidden)
+  lo: number; hi: number // your estimate
+  ask: number; weeks: number; share: number // your share of revenue
+  expires: number
+}
+export interface IndieDeal { id: number; studio: string; title: string; genre: string; topic: string; size: 'small' | 'medium' | 'large'; quality: number; share: number; ask: number; due: number; hype: number; delayed?: boolean }
+export interface Branch {
+  id: number; name: string; region: string; genre: string; level: number
+  progress: number; need: number // work on the current game
+  current: { name: string; topic: string; size: SizeId } | null
+  games: number
+}
+export interface MediaOffer { id: number; franchise: number; kind: string; partner: string; upfront: number; royalty: number; weeks: number; expires: number }
+export interface MediaDeal { id: number; franchise: number; kind: string; partner: string; title: string; royalty: number; weeksLeft: number; releaseWeek: number; quality: number | null }
+export interface Service { name: string; price: number; subscribers: number; history: number[]; since: number }
+export interface Store { share: number; since: number; history: number[] }
+export interface Stock { total: number; owned: number; price: number; history: number[]; quarterRevenue: number; lastQuarter: number; misses: number; quarterStart: number; pledge: boolean }
+export interface Retirement { week: number; legacy: number; title: string; reason: string }
 
 export interface Rival {
   id: number
@@ -281,4 +310,14 @@ export interface State {
   era: MarketEra | null
   layout: Layout
   tutorial: number // current tutorial step, -1 when finished or skipped
+  pitches: Pitch[]
+  signed: IndieDeal[]
+  branches: Branch[]
+  mediaOffers: MediaOffer[]
+  mediaDeals: MediaDeal[]
+  service: Service | null
+  store: Store | null
+  stock: Stock | null
+  lastExpo: number // week of your last own expo (-999 = never)
+  retired: Retirement | null
 }

@@ -511,3 +511,8 @@ small.fx { color: var(--great); font-weight: 700; }
 .assign-select { min-width: 200px; }
 .engine-row { display: grid; gap: 4px; margin-bottom: 6px; }
 .engine-row button { justify-self: start; }
+.production { display: grid; gap: 8px; margin: 8px 0; padding: 8px 10px; background: var(--plastic); border: 2px dashed var(--plastic-dk); }
+.production p { margin: 4px 0 0; }
+.production button { justify-self: start; }
+.biz-chart { margin: 4px 0 8px; }
+.legacy-score { font: 400 44px 'Jersey 10', sans-serif; line-height: 1; }

@@ -2,6 +2,8 @@
 import { PLATFORM_BY_ID, SIZE_BY_ID } from './data'
 import { clamp, earn, log, money, office, pick, rand, spend, week, year } from './core'
 import { totalServers } from './mmo'
+import { legacyScore, retire } from './legacy'
+import { companyValue, resolveBoard } from './stock'
 import { fairSalary, makeCandidate, skillTotal, trait } from './staff'
 import type { Game, PendingEvent, State } from './types'
 
@@ -263,6 +265,75 @@ const TEMPLATES: Template[] = [
     },
     resolve: (s, c, d) => { if (c === 0) s.candidates.push(JSON.parse(String(d.candidate))) },
   },
+  // ---------- expansion: people, press and the law ----------
+  {
+    key: 'strike', weight: 8,
+    build: s => {
+      const staff = s.employees.filter(e => !e.founder)
+      if (staff.length < 20) return null
+      const morale = staff.reduce((sum, e) => sum + e.morale, 0) / staff.length
+      if (morale >= 35) return null
+      const payroll = staff.reduce((sum, e) => sum + e.salary, 0)
+      return ev('strike', 'Your staff are striking', `Average morale has fallen to ${Math.round(morale)}. ${staff.length} employees have walked out until things change.`, [
+        { label: 'Give everyone a 10% raise', hint: '+25 morale' },
+        { label: `One-off bonus (${money(payroll * 4)})`, hint: '+15 morale', disabled: s.cash < payroll * 4 },
+        { label: 'Refuse', hint: 'Everyone stays out for two weeks' },
+      ])
+    },
+    resolve: (s, c) => {
+      const staff = s.employees.filter(e => !e.founder)
+      if (c === 0) for (const e of staff) { e.salary = Math.round(e.salary * 1.1); e.morale = Math.min(100, e.morale + 25) }
+      if (c === 1) { spend(s, staff.reduce((sum, e) => sum + e.salary, 0) * 4, 'staff'); for (const e of staff) e.morale = Math.min(100, e.morale + 15) }
+      if (c === 2) { for (const e of staff) if (!e.away) { e.away = { kind: 'strike', days: 14 }; e.morale = Math.min(100, e.morale + 5) }; log(s, 'The strike goes on. Nothing gets made for two weeks.', 'bad') }
+    },
+  },
+  {
+    key: 'expose', weight: 4,
+    build: s => {
+      const p = s.projects.find(x => x.crunchWeeks >= 8)
+      if (!p) return null
+      return ev('expose', 'Crunch exposé', `A games journalist is about to publish a story on the endless crunch behind "${p.name}".`, [
+        { label: 'Apologize and end all crunch', hint: '-2% fans, +15 morale' },
+        { label: 'Deny everything', hint: 'Half the time it blows over; otherwise -8% fans and -10 morale' },
+      ], { pid: p.id })
+    },
+    resolve: (s, c) => {
+      if (c === 0) { s.fans = Math.round(s.fans * 0.98); for (const p of s.projects) p.crunch = false; for (const e of s.employees) e.morale = Math.min(100, e.morale + 15) }
+      else if (Math.random() < 0.5) { s.fans = Math.round(s.fans * 0.92); for (const e of s.employees) e.morale = Math.max(0, e.morale - 10); log(s, 'The denial backfired. The story is everywhere.', 'bad') }
+      else log(s, 'The story never ran.')
+    },
+  },
+  {
+    key: 'lawsuit', weight: 1,
+    build: s => {
+      if (year(s) < 10 || s.games.length < 10) return null
+      const demand = Math.round(Math.max(5e4, companyValue(s) * 0.01) / 1000) * 1000
+      return ev('lawsuit', 'Patent lawsuit', `A patent holding company claims your games infringe its patent on "a method for displaying a loading screen", and demands ${money(demand)}.`, [
+        { label: `Settle (${money(demand)})`, disabled: s.cash < demand },
+        { label: 'Fight it in court', hint: '60% you win (legal fees only); 40% you pay three times as much' },
+      ], { demand })
+    },
+    resolve: (s, c, d) => {
+      const demand = Number(d.demand)
+      if (c === 0) { spend(s, demand, 'legal'); return }
+      if (Math.random() < 0.6) { spend(s, demand * 0.1, 'legal'); log(s, 'You won the patent case. The judge was not impressed by the loading screen patent.', 'good') }
+      else { spend(s, demand * 3, 'legal'); log(s, 'You lost the patent case and paid heavily.', 'bad') }
+    },
+  },
+  {
+    key: 'buyout', weight: 1,
+    build: s => {
+      if (year(s) < 25 || legacyScore(s) < 1500 || s.retired) return null
+      const offer = Math.round(companyValue(s) * 1.5 / 1e5) * 1e5
+      return ev('buyout', 'A buyout offer', `A giant media conglomerate offers ${money(offer)} to buy ${s.company} outright. Accepting ends your career here.`, [
+        { label: 'Sell the studio', hint: 'Retire now with your legacy' },
+        { label: 'Not for sale' },
+      ], { offer })
+    },
+    resolve: (s, c, d) => { if (c === 0) { s.cash += Number(d.offer); retire(s, 'buyout') } },
+  },
+  // triggered by the stock market, never at random
+  { key: 'board', weight: 0, build: () => null, resolve: (s, c) => resolveBoard(s, c) },
 ]
 const BY_KEY = Object.fromEntries(TEMPLATES.map(t => [t.key, t]))
 

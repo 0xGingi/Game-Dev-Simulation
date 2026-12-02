@@ -37,7 +37,9 @@ export function log(s: State, text: string, kind: 'info' | 'good' | 'bad' = 'inf
 }
 
 export type IncomeSource = 'sales' | 'mmo' | 'dlc' | 'contract' | 'licensing' | 'subsidiaries' | 'deals' | 'loans' | 'hardware' | 'royalties' | 'esports'
+  | 'publishing' | 'branches' | 'media' | 'service' | 'store' | 'crowdfunding' | 'stock' | 'goals'
 export type ExpenseCategory = 'salaries' | 'rent' | 'servers' | 'production' | 'marketing' | 'staff' | 'research' | 'loans' | 'hardware' | 'esports' | 'other'
+  | 'publishing' | 'branches' | 'legal'
 
 export function spend(s: State, amount: number, cat: ExpenseCategory) {
   s.cash -= amount

@@ -3,7 +3,7 @@
 //   bun run balance expert 20 3     # profile, years, runs
 // "casual" plays like a reasonable human (guesses genre mixes, polishes impatiently, hires slowly);
 // "expert" knows every hidden number and never stops working.
-import { GENRE_BY_ID, MARKETING, MMO_FEATURES, OFFICES, PC_PARTS, PERKS, RESEARCH, RESEARCH_BY_ID, SIZE_BY_ID, type Area, type SizeId } from '../src/sim/data'
+import { GAME_FEATURES, GENRE_BY_ID, MARKETING, MMO_FEATURES, OFFICES, PC_PARTS, PERKS, RESEARCH, RESEARCH_BY_ID, SIZE_BY_ID, type Area, type SizeId } from '../src/sim/data'
 import * as E from '../src/sim/engine'
 import type { State } from '../src/sim/types'
 
@@ -43,9 +43,15 @@ function planGame(s: State, team: number[], expert: boolean) {
   const platforms = expert ? top.slice(0, 2).map(p => p.id) : [...new Set([pick(top.slice(0, 2)).id, pick(top).id])]
   const own = s.consoles.find(c => !c.retired && c.launchWeek <= E.week(s))
   if (own && !platforms.includes(own.id)) platforms[platforms.length > 1 ? 1 : 0] = own.id
+  // features: the expert picks ones that suit the genre; a casual player picks a couple of fun-sounding ones
+  const levels = E.bestEngine(s, genre).levels
+  const usable = GAME_FEATURES.filter(f => !E.gameFeatureBlocker(s, f, levels))
+  const slots = E.featureSlots(s, size)
+  const features = (expert ? usable.filter(f => E.featureFit(f, genre) >= 0.03) : usable.filter(() => chance(0.25))).slice(0, slots).map(f => f.id)
   const err = E.startProject(s, {
     name: E.randomTitle(), topic, genre, size, platforms, alloc: allocFor(s, genre, expert),
-    team: team.slice(0, Math.ceil(SIZE_BY_ID[size].idealTeam * 1.5)),
+    team: team.slice(0, Math.ceil(SIZE_BY_ID[size].idealTeam * 1.5)), features,
+    crowdfund: E.has(s, 'crowdfunding') && chance(expert ? 0.3 : 0.1),
   })
   const p = s.projects.at(-1)
   if (!err && p && !expert && chance(0.2)) p.crunch = true
@@ -111,6 +117,18 @@ function monthly(s: State, expert: boolean) {
   if (E.has(s, 'hardware') && !s.consoles.some(x => !x.retired) && s.cash > E.consoleRnd(s, 'standard', true) * (expert ? 3 : 6))
     E.designConsole(s, `Box ${s.consoles.length + 1}`, 'standard', E.refPrice(s, 'standard'), s.consoles.at(-1)?.id ?? null, true)
   for (const g of s.games) if (!E.canFoundLeague(s, g) && g.score >= 8 && s.games.filter(x => x.esports).length < (expert ? 3 : 1) && s.cash > 5e6) E.foundLeague(s, g.id)
+  // expansion systems
+  const pitch = [...s.pitches].sort((a, b) => b.lo + b.hi - a.lo - a.hi)[0]
+  if (pitch && (pitch.lo + pitch.hi) / 2 >= (expert ? 6.5 : 6) && s.cash > pitch.ask * 10 && (expert || chance(0.3))) E.signPitch(s, pitch.id)
+  for (const d of s.signed) if (expert && s.cash > E.promoteCost(s, d.size) * 20) E.promoteIndie(s, d.id)
+  const region = E.BRANCH_REGIONS.find(x => !s.branches.some(b => b.region === x.id))
+  if (region && E.has(s, 'satellite') && s.cash > E.branchOpenCost(s) * (expert ? 5 : 10) && (expert || chance(0.2)))
+    E.openBranch(s, region.id, pick(['rpg', 'strategy', 'action', 'shooter', 'simulation']))
+  for (const b of s.branches) if (s.cash > E.branchUpgradeCost(s, b) * (expert ? 5 : 10)) E.upgradeBranch(s, b.id)
+  for (const o of [...s.mediaOffers]) if (expert || chance(0.5)) E.acceptMedia(s, o.id)
+  if (E.has(s, 'storefront') && !s.store && s.cash > E.storeLaunchCost(s) * 5) E.launchStore(s)
+  if (E.has(s, 'subscription') && !s.service && s.cash > E.serviceLaunchCost(s) * 5) E.launchService(s, 'Bot Pass')
+  if (!E.expoBlocker(s) && s.cash > E.expoCost(s) * 10) E.hostExpo(s)
   if (s.cash < 0 && s.loans.length === 0) E.takeLoan(s, Math.round(E.maxLoan(s) / 2))
 }
 
@@ -120,7 +138,7 @@ function play(expert: boolean) {
   const earnedRp = () => s.rp + s.research.reduce((sum, id) => sum + RESEARCH_BY_ID[id].rp, 0)
   let lastRp = 0, hardwareYear = 0
   for (let day = 1; day <= 364 * YEARS && !s.gameOver; day++) {
-    if (s.event) E.resolveEvent(s, Math.max(0, s.event.options.findIndex(o => !o.disabled)))
+    if (s.event) E.resolveEvent(s, s.event.key === 'buyout' ? 1 : Math.max(0, s.event.options.findIndex(o => !o.disabled))) // bots never sell out
     s.lastReview = null
     for (const p of [...s.projects]) {
       if (p.phase !== 'polish' || p.contract) continue
@@ -140,8 +158,8 @@ function play(expert: boolean) {
       const recent = s.games.slice(-5)
       const year = s.ledger.slice(-52)
       const sum = (k: 'in' | 'out') => year.reduce<Record<string, number>>((acc, l) => { for (const [src, v] of Object.entries(l[k])) acc[src] = (acc[src] ?? 0) + v; return acc }, {})
-      const fmt = (o: Record<string, number>) => Object.entries(o).sort((a, b) => b[1] - a[1]).slice(0, 4).map(([k, v]) => `${k} ${E.money(v)}`).join(', ')
-      rows.push({ cash: s.cash, games: s.games.length, score: recent.length ? recent.reduce((a, g) => a + g.score, 0) / recent.length : 0, staff: s.employees.length, fans: s.fans, research: s.research.length, lead: E.engineQuality(E.bestEngine(s).levels) - E.eraLevel(E.year(s)), rpYear, mix: `in: ${fmt(sum('in'))} | out: ${fmt(sum('out'))}` })
+      const fmt = (o: Record<string, number>) => Object.entries(o).sort((a, b) => b[1] - a[1]).slice(0, 7).map(([k, v]) => `${k} ${E.money(v)}`).join(', ')
+      rows.push({ cash: s.cash, games: s.games.length, score: recent.length ? recent.reduce((a, g) => a + g.score, 0) / recent.length : 0, staff: s.employees.length, fans: s.fans, research: s.research.length, lead: E.engineQuality(E.bestEngine(s).levels) - E.eraLevel(E.year(s)), rpYear, mix: `in: ${fmt(sum('in'))} | out: ${fmt(sum('out'))} | branch games ${E.money(s.games.filter(g => g.studio && !g.indie).reduce((a, g) => a + g.history.slice(-52).reduce((x, y) => x + y, 0), 0))}, indie share ${E.money(s.games.filter(g => g.indie).reduce((a, g) => a + g.history.slice(-52).reduce((x, y) => x + y, 0), 0))}` })
     }
   }
   return { rows, hardwareYear, bankrupt: s.gameOver, awards: s.awards.filter(a => a.mine).length, total: s.awards.length }

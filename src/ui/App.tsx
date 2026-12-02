@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { GENRE_BY_ID, TOPIC_BY_ID } from '../sim/data'
 import * as E from '../sim/engine'
 import type { LogEntry, State } from '../sim/types'
-import { act, listSlots, loadSlot, restart, setSpeed, useGame } from '../store'
+import { act, hallOfFame, listSlots, loadSlot, recordRetirement, restart, setSpeed, useGame } from '../store'
 import { Score } from './bits'
 import { money } from './format'
 import { CatalogPanel } from './CatalogPanel'
@@ -11,6 +11,7 @@ import { HardwarePanel } from './HardwarePanel'
 import { MarketPanel } from './MarketPanel'
 import { TimelinePanel } from './TimelinePanel'
 import { EnginesPanel } from './EnginesPanel'
+import { BusinessPanel } from './BusinessPanel'
 import { CompanyPanel, HelpPanel, NewsPanel, ResearchPanel } from './MiscPanels'
 import { Office } from './Office'
 import { ProjectPanel, type Preset } from './ProjectPanel'
@@ -23,11 +24,11 @@ import { Coach } from './Tutorial'
 import { tutorialTab } from './tutorialSteps'
 import { Icon, type IconName } from './icons'
 
-const TABS = ['Project', 'Catalog', 'Live Ops', 'Staff', 'Research', 'Engines', 'Market', 'Hardware', 'Timeline', 'Company', 'News', 'Help'] as const
+const TABS = ['Project', 'Catalog', 'Live Ops', 'Staff', 'Research', 'Engines', 'Business', 'Market', 'Hardware', 'Timeline', 'Company', 'News', 'Help'] as const
 type Tab = (typeof TABS)[number]
 const OUTLETS = ['Pixel Weekly', 'Respawn Review', 'The Joystick Journal', 'Save Point']
 const TAB_ICON: Record<Tab, IconName> = {
-  Project: 'pencil', Catalog: 'box', 'Live Ops': 'globe', Staff: 'person', Research: 'flask', Engines: 'wrench', Market: 'chart',
+  Project: 'pencil', Catalog: 'box', 'Live Ops': 'globe', Staff: 'person', Research: 'flask', Engines: 'wrench', Business: 'briefcase', Market: 'chart',
   Hardware: 'tv', Timeline: 'calendar', Company: 'coin', News: 'news', Help: 'question',
 }
 
@@ -62,6 +63,30 @@ function Readout({ icon, label, value, warn, note }: { icon: IconName; label: st
         <small>{label}{note && <> {note}</>}</small>
         <b>{value}</b>
       </span>
+    </div>
+  )
+}
+
+/** End-of-career screen: legacy, a few numbers, and this browser's hall of fame. */
+function Retired({ s }: { s: State }) {
+  const r = s.retired!
+  useEffect(() => { recordRetirement(s) }, [s])
+  const hall = hallOfFame()
+  const best = [...s.games].sort((a, b) => b.score - a.score)[0]
+  return (
+    <div className="modal-bg">
+      <div className="modal">
+        <h1><Icon name="trophy" size={30} /> {r.reason === 'buyout' ? 'Sold!' : 'Retired'}</h1>
+        <p>{s.company}, {Math.floor(r.week / 52) + 1} years · {s.games.length} games · {s.awards.filter(a => a.mine).length} awards{best ? ` · best: "${best.name}" (${best.score.toFixed(1)})` : ''}</p>
+        <p>Legacy <span className="legacy-score">{r.legacy.toLocaleString()}</span> — <b>{r.title}</b></p>
+        {hall.length > 0 && (
+          <>
+            <h3>Hall of fame</h3>
+            <ol>{hall.slice(0, 8).map(h => <li key={`${h.company}-${h.at}`}><b>{h.company}</b> · {h.legacy.toLocaleString()} · {h.title} <small className="muted">({h.years} yrs, {h.games} games{h.reason === 'buyout' ? ', sold' : ''})</small></li>)}</ol>
+          </>
+        )}
+        <button className="primary big" onClick={() => restart(s.company)}>Start a new studio</button>
+      </div>
     </div>
   )
 }
@@ -224,6 +249,7 @@ export function App() {
             {tab === 'Staff' && <StaffPanel s={s} selected={selected} />}
             {tab === 'Research' && <ResearchPanel s={s} />}
             {tab === 'Engines' && <EnginesPanel s={s} />}
+            {tab === 'Business' && <BusinessPanel s={s} />}
             {tab === 'Company' && <CompanyPanel s={s} />}
             {tab === 'Market' && <MarketPanel s={s} />}
             {tab === 'Hardware' && <HardwarePanel s={s} />}
@@ -277,6 +303,8 @@ export function App() {
           </div>
         </div>
       )}
+
+      {s.retired && <Retired s={s} />}
 
       {fresh && <Welcome />}
       <DialogHost />

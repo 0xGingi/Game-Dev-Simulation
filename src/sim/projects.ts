@@ -1,12 +1,14 @@
 // Game projects (several at once, each with its own team), reviews, and contract jobs with deadlines.
-import { AREAS, CLIENTS, CONTRACT_JOBS, GENRE_BY_ID, MARKETING, PUBLISHERS, SIZE_BY_ID, TOPIC_BY_ID, eraLevel, type Area, type SizeId } from './data'
+import { AREAS, CLIENTS, CONTRACT_JOBS, GAME_FEATURE_BY_ID, GENRE_BY_ID, MARKETING, PUBLISHERS, SIZE_BY_ID, TOPIC_BY_ID, eraLevel, type Area, type SizeId } from './data'
 import {
   WEEKS_PER_YEAR, clamp, defaultPrice, earn, has, inflation, log, maxProjects, pcBonus, pick,
   platformById, rand, reputation, spend, week, year,
 } from './core'
 import { bestEngine, engineById, engineCost, engineDesignBlocker, engineRef, engineValue, engineWork, genreQuality, toolsSpeed } from './engines'
+import { gameFeatureBlocker, gameFeatureCost, featureHype, featureMult, featureModTools, featureSlots, featureTime } from './features'
 import { launchMmo } from './mmo'
 import { pushRelease } from './rivals'
+import { pledgeResult } from './stock'
 import { bugRate, productivity, skillFor, teamOn } from './staff'
 import type { ContractOffer, Employee, EngineLevels, Game, MmoModel, Project, State } from './types'
 
@@ -37,6 +39,7 @@ export function evaluate(s: State, p: Project) {
     fit: 0.55 + 0.45 * fit, combo: 0.75 + 0.25 * comboFit(p.topic, p.genre), plat: 0.9 + 0.1 * platformFit(s, p.platforms, p.genre),
     tech, bugs: bugMult, repeat: recent ? 0.85 : 1, sequel, fatigue: p.kind === 'sequel' && seriesRecent >= 2 ? 0.9 : 1,
     nostalgia: p.kind === 'remaster' && ref && ref.score >= 8 ? 1.03 : 1,
+    features: featureMult(p.features, p.genre),
   }
   let score = clamp(Object.values(mults).reduce((a, b) => a * b, base), 1, 10)
   const letdown = p.overpromised && score < 8
@@ -54,6 +57,7 @@ export function evaluate(s: State, p: Project) {
     sequel > 1 ? 'Sequel: bigger and better than the original' : sequel < 1 ? 'Sequel: more of the same' : null,
     mults.fatigue < 1 ? 'Franchise fatigue is setting in' : null,
     mults.nostalgia > 1 ? 'Nostalgia: a beloved classic, lovingly restored' : null,
+    p.features?.length ? (mults.features >= 1.04 ? 'Features: exactly what fans of the genre wanted' : mults.features < 1 ? 'Features: odd choices for this genre' : null) : null,
     letdown ? 'Did not live up to the hype you promised' : null,
   ].filter((x): x is string => !!x)
   return { score, breakdown, points: pts, ratio: r }
@@ -66,19 +70,23 @@ export interface ProjectSpec {
   kind?: 'new' | 'sequel' | 'remaster'; ref?: number | null; publisher?: string | null
   team: number[] // employee ids to move onto the project
   engineId?: number // defaults to the engine that suits the genre best
+  features?: string[]
+  crowdfund?: boolean
 }
 
 export const projectById = (s: State, id: number) => s.projects.find(p => p.id === id)
 export const projectTeam = (s: State, p: Project) => s.employees.filter(e => e.assignment === `dev:${p.id}`)
 
-export function projectCost(s: State, spec: Pick<ProjectSpec, 'size' | 'platforms' | 'kind'>) {
+export function projectCost(s: State, spec: Pick<ProjectSpec, 'size' | 'platforms' | 'kind' | 'features'>) {
   const size = SIZE_BY_ID[spec.size]
-  const budget = size.budget * (1 + 0.08 * (year(s) - 1)) * (spec.kind === 'remaster' ? 0.5 : 1)
+  // features cost a share of the size budget (with a floor so they aren't free on tiny games)
+  const base = Math.max(size.budget, 20_000) * (1 + 0.08 * (year(s) - 1))
+  const budget = size.budget * (1 + 0.08 * (year(s) - 1)) * (spec.kind === 'remaster' ? 0.5 : 1) + base * gameFeatureCost(spec.features)
   return Math.round(budget + spec.platforms.reduce((sum, id) => sum + platformById(s, id).license, 0))
 }
 
 export const canRemaster = (s: State, g: Game) =>
-  !g.mmo && !g.remastered && !g.openSource && g.kind !== 'remaster' && g.score >= 6 && week(s) - g.releaseWeek >= WEEKS_PER_YEAR * 6
+  !g.mmo && !g.remastered && !g.openSource && !g.indie && g.kind !== 'remaster' && g.score >= 6 && week(s) - g.releaseWeek >= WEEKS_PER_YEAR * 6
 
 /** Publisher offers available for a project of this size. */
 export function publishersFor(s: State, size: SizeId) {
@@ -98,9 +106,18 @@ export function canStart(s: State, spec: ProjectSpec): string | null {
   if (spec.size === 'mmo' && !spec.platforms.every(id => platformById(s, id).mmo)) return 'MMOs need online-capable platforms.'
   const engine = engineById(s, spec.engineId) ?? bestEngine(s, spec.genre, spec.size === 'mmo')
   if (spec.size === 'mmo' && engine.levels.network < 2) return 'MMOs need an engine with Networking 2 or better.'
+  const feats = spec.features ?? []
+  if (feats.length > featureSlots(s, spec.size)) return `${SIZE_BY_ID[spec.size].name} games have room for ${featureSlots(s, spec.size)} feature${featureSlots(s, spec.size) > 1 ? 's' : ''}.`
+  for (const id of feats) {
+    const f = GAME_FEATURE_BY_ID[id]
+    const why = f ? gameFeatureBlocker(s, f, engine.levels) : 'Unknown feature'
+    if (why) return `${f?.name ?? id}: ${why.toLowerCase()}.`
+  }
+  if (spec.crowdfund && (!has(s, 'crowdfunding') || spec.kind === 'remaster' || spec.publisher)) return 'Crowdfunding needs research, and not with a publisher or for a remaster.'
   const ref = spec.ref != null ? s.games.find(g => g.id === spec.ref) : undefined
   if (spec.kind === 'remaster' && (!ref || !canRemaster(s, ref))) return 'That game cannot be remastered.'
   if (spec.kind === 'sequel' && !ref) return 'Pick the game this is a sequel to.'
+  if (ref?.indie) return `That game belongs to ${ref.studio}.`
   if (spec.publisher && !publishersFor(s, spec.size).some(p => p.id === spec.publisher && !p.locked)) return 'That publisher will not sign this deal.'
   if (spec.team.length < size.minTeam) return `${size.name} games need a team of ${size.minTeam}+ (you picked ${spec.team.length}).`
   const advance = spec.publisher ? publishersFor(s, spec.size).find(p => p.id === spec.publisher)!.advanceCash : 0
@@ -139,9 +156,16 @@ export function startProject(s: State, spec: ProjectSpec) {
     hype: !ref ? 0 : kind === 'sequel' ? clamp((ref.score - 5) * 8, 0, 40) : ref.score * 4,
     kind, ref: ref?.id ?? null, speed: kind === 'remaster' ? 0.45 : 1, crunchWeeks: 0, contract: null,
     publisher: deal ? { name: deal.name, cut: deal.cut, hype: deal.hype } : null, overpromised: false, ads: {},
+    features: [...(spec.features ?? [])], playtest: null, earlyAccess: null, crowdfund: null,
   }
+  p.speed *= 1 + featureTime(p.features)
+  p.hype = Math.min(100, p.hype + featureHype(p.features))
   s.projects.push(p)
   assignTeam(s, p.id, spec.team)
+  if (spec.crowdfund) {
+    const weeks = Number.isFinite(daysLeft(s, p)) ? daysLeft(s, p) / 7 : 52
+    p.crowdfund = { weeksLeft: 4, raised: 0, backers: 0, promise: week(s) + Math.ceil(weeks * 1.25) + 4 }
+  }
   log(s, `Development started on "${p.name}".${deal ? ` ${deal.name} paid a ${deal.advanceCash.toLocaleString()} advance.` : ''}`)
   return null
 }
@@ -328,7 +352,15 @@ export function releaseProject(s: State, pid: number) {
     discountWeeks: 0, discountCooldown: 0, patches: 0, breakdown,
     franchise: ref ? ref.franchise : id, entry: p.kind === 'sequel' ? Math.max(...series.map(g => g.entry)) + 1 : ref?.entry ?? 1,
     kind: p.kind === 'contract' || p.kind === 'engine' ? 'new' : p.kind, pubCut: p.publisher?.cut ?? 0, pubName: p.publisher?.name ?? null,
-    dlc: { count: 0, progress: 0, need: 0, active: false }, bumpWeek: -999, bumpSize: 0, modTools: false, remastered: false, awards: [],
+    dlc: { count: 0, progress: 0, need: 0, active: false }, bumpWeek: -999, bumpSize: 0, modTools: featureModTools(p.features), remastered: false, awards: [],
+    features: p.features?.length ? [...p.features] : undefined,
+  }
+  const ea = p.earlyAccess
+  if (ea) {
+    game.hype *= 0.6 // most fans already bought in early access
+    game.units += ea.units
+    game.revenue += ea.revenue
+    game.platforms[0].sold += ea.units
   }
   if (p.size === 'mmo') game.mmo = launchMmo(s, game, p.mmoModel, p.engine)
   if (ref && p.kind === 'remaster') { ref.remastered = true; ref.bumpWeek = w; ref.bumpSize = 0.4 }
@@ -339,6 +371,33 @@ export function releaseProject(s: State, pid: number) {
   s.fans += Math.round(Math.max(0, critic - 5) * 50 * SIZE_BY_ID[p.size].reach)
   if (critic >= 8) for (const e of s.employees) e.morale = Math.min(100, e.morale + 10)
   log(s, `"${game.name}" released to an average review of ${critic.toFixed(1)}.`, critic >= 7 ? 'good' : critic < 5 ? 'bad' : 'info')
+  pledgeResult(s, critic)
+  const cf = p.crowdfund
+  if (cf && cf.weeksLeft <= 0) {
+    const late = w > cf.promise
+    if (critic >= 8 && !late) { s.fans += Math.round(cf.backers * 0.5); log(s, `Backers of "${game.name}" are thrilled: delivered on time, and great.`, 'good') }
+    else if (critic < 6 || late) { s.fans = Math.max(0, s.fans - Math.round(cf.backers * 0.6)); log(s, `Backers of "${game.name}" feel let down${late ? ': it shipped late' : ''}${critic < 6 ? ', and it isn\'t very good' : ''}.`, 'bad') }
+  }
+}
+
+/** A released game record for something you didn't develop in-house (published indies, branch studios). */
+export function addOutsideGame(s: State, o: { name: string; topic: string; genre: string; size: SizeId; score: number; hype: number; cost: number; studio: string; indie: boolean; share: number; platforms: string[] }) {
+  const w = week(s)
+  const reviews = Array.from({ length: 4 }, () => Math.round(clamp(o.score + rand(-0.8, 0.8), 1, 10)))
+  const critic = reviews.reduce((a, b) => a + b, 0) / 4
+  const id = s.nextId++
+  const game: Game = {
+    id, name: o.name, topic: o.topic, genre: o.genre, size: o.size, platforms: o.platforms.map(pid => ({ id: pid, week: w, sold: 0 })), releaseWeek: w,
+    reviews, score: critic, userScore: clamp(o.score, 1, 10), bugs: 0, points: 0, ratio: 1, price: defaultPrice(s, o.size),
+    hype: Math.min(100, o.hype + reputation(s)), units: 0, revenue: 0, cost: o.cost, history: [], discountWeeks: 0, discountCooldown: 0, patches: 0,
+    breakdown: [`Developed by ${o.studio}`], franchise: id, entry: 1, kind: 'new', pubCut: 1 - o.share, pubName: o.indie ? o.studio : null,
+    dlc: { count: 0, progress: 0, need: 0, active: false }, bumpWeek: -999, bumpSize: 0, modTools: false, remastered: false, awards: [],
+    studio: o.studio, indie: o.indie || undefined,
+  }
+  s.games.push(game)
+  pushRelease(s, { name: game.name, studio: s.company, genre: game.genre, topic: game.topic, size: game.size, score: critic, week: w, mine: true, platforms: o.platforms })
+  s.fans += Math.round(Math.max(0, critic - 5) * (o.indie ? 15 : 40) * SIZE_BY_ID[o.size].reach)
+  return game
 }
 
 // ---------- contract jobs ----------

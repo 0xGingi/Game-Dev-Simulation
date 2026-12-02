@@ -152,8 +152,19 @@ export const PLATFORMS: Platform[] = [
     aff: { platformer: 1, rpg: 1, puzzle: 1, rhythm: 1, roguelike: 0.9, action: 0.9, visualnovel: 0.9 } },
   { id: 'lumen2', name: 'Lumen VR 2', release: 42, retire: null, peak: 2e7, growth: 0.1, spend: 1, license: 2.5e5, mmo: true, color: '#76a5af',
     aff: { shooter: 1, rhythm: 1, simulation: 1, sports: 1, action: 0.9, adventure: 0.8, survival: 0.8 } },
-  { id: 'nova6', name: 'Nova Station VI', release: 46, retire: null, peak: 7e7, growth: 0.02, spend: 1, license: 5e5, mmo: true, color: '#20124d',
+  { id: 'nova6', name: 'Nova Station VI', release: 46, retire: 56, peak: 7e7, growth: 0.02, spend: 1, license: 5e5, mmo: true, color: '#20124d',
     aff: { action: 1, shooter: 1, racing: 1, rpg: 1, fighting: 1, sports: 1, stealth: 1, survival: 1, adventure: 0.9 } },
+  // ---- the far future ----
+  { id: 'synapse', name: 'Synapse Link', release: 50, retire: null, peak: 3e7, growth: 0.12, spend: 1, license: 4e5, mmo: true, color: '#e06666',
+    aff: { simulation: 1, rpg: 1, adventure: 1, rhythm: 1, survival: 0.9, sandbox: 0.9, shooter: 0.8, visualnovel: 0.8, puzzle: 0.6 } },
+  { id: 'pocket5', name: 'PocketPal Nova', release: 51, retire: 60, peak: 4e7, growth: 0, spend: 0.9, license: 1.5e5, mmo: true, color: '#d5a6bd',
+    aff: { platformer: 1, rpg: 1, puzzle: 1, rhythm: 1, roguelike: 1, action: 0.9, visualnovel: 0.9, sandbox: 0.7 } },
+  { id: 'cloud3', name: 'Gridcloud Nexus', release: 53, retire: null, peak: 9e7, growth: 0.06, spend: 0.8, license: 4e5, mmo: true, color: '#6fa8dc',
+    aff: { shooter: 1, rpg: 1, survival: 1, sandbox: 1, action: 0.9, strategy: 0.9, sports: 0.9 } },
+  { id: 'nova7', name: 'Nova Station VII', release: 55, retire: null, peak: 8e7, growth: 0.02, spend: 1, license: 6e5, mmo: true, color: '#351c75',
+    aff: { action: 1, shooter: 1, racing: 1, rpg: 1, fighting: 1, sports: 1, stealth: 1, survival: 1, adventure: 1 } },
+  { id: 'holo', name: 'HoloDeck', release: 58, retire: null, peak: 5e7, growth: 0.1, spend: 1, license: 5e5, mmo: true, color: '#8e7cc3',
+    aff: { simulation: 1, sports: 1, adventure: 1, racing: 1, rhythm: 1, shooter: 0.9, strategy: 0.9, sandbox: 0.9, puzzle: 0.8 } },
 ]
 
 export type SizeId = 'small' | 'medium' | 'large' | 'aaa' | 'mmo'
@@ -194,7 +205,7 @@ export const ENGINE_COMPONENTS = [
   { id: 'network', name: 'Networking', desc: 'Online play. MMOs need level 2+; higher levels fit more players per server.' },
   { id: 'tools', name: 'Tools', desc: 'Editors and pipelines: each level speeds up development by 2.5%.' },
 ] as const
-export const MAX_ENGINE_LEVEL = 10
+export const MAX_ENGINE_LEVEL = 15
 /** Year a component level becomes researchable (level 1 is free). */
 export const techYear = (level: number) => (level <= 1 ? 1 : 4 * level - 5)
 /** Component level players expect from new games in a given year. */
@@ -202,17 +213,17 @@ export const eraLevel = (yr: number) => Math.min(MAX_ENGINE_LEVEL, 1 + Math.floo
 
 // ---------- studio workstations ----------
 export const PC_PARTS = [
-  { id: 'cpu', name: 'CPU', boosts: 'development speed', per: 0.025, tiers: ['Single-core', 'Dual-core', 'Quad-core', 'Octa-core', '16-core', '64-core', 'Quantum co-processor'] },
-  { id: 'gpu', name: 'Graphics card', boosts: 'graphics & world points', per: 0.05, tiers: ['VGA card', '3D accelerator', 'Shader card', 'Unified GPU', 'Ray-tracing GPU', 'Neural GPU', 'Holo GPU'] },
-  { id: 'ram', name: 'Memory', boosts: 'fewer bugs', per: 0.05, tiers: ['640 KB', '16 MB', '512 MB', '8 GB', '64 GB', '1 TB', 'Persistent memory'] },
-  { id: 'storage', name: 'Storage', boosts: 'research speed', per: 0.06, tiers: ['Floppy drives', 'Hard disk', 'RAID array', 'SSD', 'NVMe', 'Optical crystal', 'DNA storage'] },
-  { id: 'sound', name: 'Sound card', boosts: 'audio points', per: 0.06, tiers: ['PC speaker', 'FM synth', 'Wavetable', 'Surround', 'Studio interface', 'Spatial audio', 'Neural synth'] },
-  { id: 'monitor', name: 'Monitor', boosts: 'gameplay & story points', per: 0.04, tiers: ['Green CRT', 'Color CRT', 'Flat CRT', 'LCD', 'Ultrawide', 'OLED pair', 'Holo display'] },
+  { id: 'cpu', name: 'CPU', boosts: 'development speed', per: 0.025, tiers: ['Single-core', 'Dual-core', 'Quad-core', 'Octa-core', '16-core', '64-core', 'Quantum co-processor', 'Photonic CPU', 'Neural core', 'Singularity chip'] },
+  { id: 'gpu', name: 'Graphics card', boosts: 'graphics & world points', per: 0.05, tiers: ['VGA card', '3D accelerator', 'Shader card', 'Unified GPU', 'Ray-tracing GPU', 'Neural GPU', 'Holo GPU', 'Lightfield GPU', 'Dream renderer', 'Reality engine'] },
+  { id: 'ram', name: 'Memory', boosts: 'fewer bugs', per: 0.05, tiers: ['640 KB', '16 MB', '512 MB', '8 GB', '64 GB', '1 TB', 'Persistent memory', 'Quantum RAM', 'Lattice memory', 'Infinite cache'] },
+  { id: 'storage', name: 'Storage', boosts: 'research speed', per: 0.06, tiers: ['Floppy drives', 'Hard disk', 'RAID array', 'SSD', 'NVMe', 'Optical crystal', 'DNA storage', 'Holographic vault', 'Atomic storage', 'Pocket universe'] },
+  { id: 'sound', name: 'Sound card', boosts: 'audio points', per: 0.06, tiers: ['PC speaker', 'FM synth', 'Wavetable', 'Surround', 'Studio interface', 'Spatial audio', 'Neural synth', 'Bone conduction', 'Thought-tone', 'Harmonic field'] },
+  { id: 'monitor', name: 'Monitor', boosts: 'gameplay & story points', per: 0.04, tiers: ['Green CRT', 'Color CRT', 'Flat CRT', 'LCD', 'Ultrawide', 'OLED pair', 'Holo display', 'Retinal projector', 'Neural overlay', 'Full immersion'] },
 ] as const
 export const pcTierYear = (tier: number) => 1 + (tier - 1) * 5
 
 // ---------- MMO server hardware ----------
-export const SERVER_TIERS = ['Tower servers', 'Rack servers', 'Blade servers', 'Virtual cluster', 'Cloud autoscale', 'Edge network'].map((name, i) => ({ name, year: 1 + i * 6 }))
+export const SERVER_TIERS = ['Tower servers', 'Rack servers', 'Blade servers', 'Virtual cluster', 'Cloud autoscale', 'Edge network', 'Orbital datacenter', 'Quantum mesh', 'Neural grid'].map((name, i) => ({ name, year: 1 + i * 6 }))
 
 // ---------- market eras ----------
 export const MARKET_ERAS = [
@@ -269,6 +280,18 @@ export const RESEARCH: Research[] = [
   { id: 'esports', name: 'Esports leagues', desc: 'Run professional leagues for competitive games (Action, Shooter, Strategy, Racing).', rp: 1000, cash: 1.5e5, minYear: 8 },
   { id: 'hardware', name: 'Hardware lab', desc: 'Design and launch your own game console.', rp: 4000, cash: 2e6, minYear: 14, requires: 'tech:graphics:4' },
   { id: 'anticheat', name: 'Anti-cheat & moderation', desc: 'MMO base churn reduced and satisfaction up.', rp: 800, cash: 1e5, requires: 'size:mmo' },
+  // ---- expansion: production ----
+  { id: 'playtesting', name: 'Playtest lab', desc: 'Run playtests during development to preview reviews.', rp: 300, cash: 2e4, minYear: 3 },
+  { id: 'earlyaccess', name: 'Early access', desc: 'Sell unfinished games: income during development and player feedback, but a smaller launch.', rp: 600, cash: 5e4, minYear: 10, requires: 'digital' },
+  { id: 'crowdfunding', name: 'Crowdfunding', desc: 'Fund new games with backer campaigns. Backers expect a good game, on time.', rp: 500, cash: 3e4, minYear: 9 },
+  { id: 'features:2', name: 'Advanced features', desc: 'One more feature slot for every game size.', rp: 1500, cash: 3e5, minYear: 16 },
+  // ---- expansion: business ----
+  { id: 'publishing', name: 'Publishing label', desc: 'Sign and fund indie studios\' games for a share of their sales.', rp: 800, cash: 2e5, minYear: 7 },
+  { id: 'scouting', name: 'Talent scouting', desc: 'Much better estimates of how good an indie pitch really is.', rp: 1000, cash: 2e5, requires: 'publishing' },
+  { id: 'satellite', name: 'Satellite studios', desc: 'Open branch studios abroad that make games in their specialty genre.', rp: 2500, cash: 2e6, minYear: 15, requires: 'publishing' },
+  { id: 'storefront', name: 'Own storefront', desc: 'Launch your own PC store: keep the platform cut on your games and take a fee on others.', rp: 2000, cash: 3e6, minYear: 20, requires: 'digital' },
+  { id: 'subscription', name: 'Game subscription service', desc: 'An all-you-can-play subscription built on your back catalog.', rp: 3000, cash: 5e6, minYear: 28, requires: 'storefront' },
+  { id: 'merch', name: 'Licensing office', desc: 'Sell your franchises to film, TV, comics and merchandise partners.', rp: 600, cash: 1e5, minYear: 8 },
 ]
 
 export const GENRE_BY_ID = Object.fromEntries(GENRES.map(x => [x.id, x]))
@@ -429,4 +452,54 @@ export const MMO_EVENTS: MmoEvent[] = [
   { id: 'festival', name: 'Seasonal festival', desc: 'Limited-time quests and cosmetics.', base: 5000, perPlayer: 0.1, cooldown: 8, fresh: 12, sat: 8, back: 0.06 },
   { id: 'tournament', name: 'PvP tournament', desc: 'A showcase that draws in new players.', base: 2e4, perPlayer: 0.05, cooldown: 10, fresh: 6, sat: 10, back: 0.03, joins: 0.01, requires: 'pvp' },
   { id: 'worldboss', name: 'World boss invasion', desc: 'The whole server rallies against one enemy.', base: 1.5e4, perPlayer: 0.08, cooldown: 12, fresh: 18, sat: 6, back: 0.08, requires: 'raids' },
+]
+
+// ---------- expansion: game features ----------
+export interface GameFeature {
+  id: string; name: string; desc: string
+  good: string[]; bad?: string[]; universal?: number // review bonus everywhere
+  cost: number; time: number // extra budget and dev time (share of base)
+  engine?: { c: 'graphics' | 'audio' | 'ai' | 'physics' | 'network' | 'tools'; level: number }
+  minYear?: number; requires?: string
+  tail?: number; revenue?: number; modTools?: boolean; hype?: number
+}
+export const GAME_FEATURES: GameFeature[] = [
+  { id: 'multiplayer', name: 'Online multiplayer', desc: 'Play together online. Keeps games selling for years.', good: ['shooter', 'action', 'racing', 'fighting', 'sports', 'survival', 'sandbox', 'strategy'], bad: ['visualnovel', 'puzzle', 'adventure'], cost: 0.15, time: 0.1, engine: { c: 'network', level: 2 }, tail: 0.2 },
+  { id: 'coop', name: 'Co-op campaign', desc: 'Friends through the story together.', good: ['action', 'adventure', 'shooter', 'survival', 'platformer', 'rpg'], bad: ['visualnovel', 'fighting'], cost: 0.08, time: 0.06 },
+  { id: 'openworld', name: 'Open world', desc: 'A huge seamless world. Expensive, and slow to build.', good: ['rpg', 'adventure', 'sandbox', 'survival', 'racing', 'action'], bad: ['puzzle', 'rhythm', 'visualnovel', 'fighting', 'platformer'], cost: 0.25, time: 0.2, engine: { c: 'physics', level: 3 } },
+  { id: 'crafting', name: 'Crafting', desc: 'Gather, build, upgrade.', good: ['survival', 'sandbox', 'rpg'], bad: ['racing', 'sports', 'fighting', 'rhythm'], cost: 0.05, time: 0.05 },
+  { id: 'procgen', name: 'Procedural generation', desc: 'Endless levels from clever algorithms. Saves some dev time.', good: ['roguelike', 'sandbox', 'survival', 'strategy'], bad: ['visualnovel', 'adventure', 'stealth'], cost: 0.05, time: -0.05, engine: { c: 'ai', level: 3 } },
+  { id: 'branching', name: 'Branching story', desc: 'Choices that matter.', good: ['rpg', 'adventure', 'visualnovel', 'stealth'], bad: ['sports', 'racing', 'puzzle', 'rhythm'], cost: 0.08, time: 0.1 },
+  { id: 'voice', name: 'Full voice acting', desc: 'Every line performed by real actors.', good: ['rpg', 'adventure', 'visualnovel', 'stealth', 'action'], bad: ['puzzle', 'sandbox'], cost: 0.15, time: 0.04, engine: { c: 'audio', level: 4 } },
+  { id: 'editor', name: 'Level editor', desc: 'Players build and share content — a modding scene for life.', good: ['platformer', 'puzzle', 'strategy', 'sandbox', 'racing'], bad: ['visualnovel'], cost: 0.06, time: 0.06, modTools: true },
+  { id: 'photomode', name: 'Photo mode', desc: 'Screenshots everywhere: free marketing.', good: ['racing', 'adventure', 'rpg', 'action', 'simulation'], cost: 0.02, time: 0.02, hype: 6, minYear: 18 },
+  { id: 'accessibility', name: 'Accessibility suite', desc: 'Remappable controls, subtitles, assist modes. Everyone notices.', good: [], universal: 0.015, cost: 0.04, time: 0.03, minYear: 14 },
+  { id: 'battlepass', name: 'Battle pass', desc: 'Seasonal rewards: more money, if the genre suits it.', good: ['shooter', 'fighting', 'sports', 'action'], bad: ['rpg', 'adventure', 'visualnovel', 'puzzle', 'platformer'], cost: 0.06, time: 0.04, revenue: 0.15, minYear: 22 },
+  { id: 'crossplay', name: 'Cross-play', desc: 'Everyone plays together, whatever the platform.', good: ['shooter', 'fighting', 'sports', 'survival', 'racing'], cost: 0.08, time: 0.05, engine: { c: 'network', level: 5 }, tail: 0.15 },
+  { id: 'destruction', name: 'Destructible worlds', desc: 'Blow up anything.', good: ['shooter', 'action', 'sandbox', 'survival'], bad: ['visualnovel', 'puzzle', 'rhythm'], cost: 0.1, time: 0.08, engine: { c: 'physics', level: 6 } },
+  { id: 'companions', name: 'AI companions', desc: 'Sidekicks who feel alive.', good: ['rpg', 'adventure', 'stealth', 'survival'], bad: ['puzzle', 'racing', 'fighting'], cost: 0.08, time: 0.06, engine: { c: 'ai', level: 5 } },
+  { id: 'raytracing', name: 'Ray tracing', desc: 'Light that behaves like light.', good: ['racing', 'shooter', 'action', 'adventure', 'stealth'], cost: 0.1, time: 0.05, engine: { c: 'graphics', level: 8 } },
+  { id: 'vr', name: 'VR mode', desc: 'Step inside the game.', good: ['simulation', 'rhythm', 'shooter', 'racing'], bad: ['strategy', 'visualnovel', 'platformer'], cost: 0.12, time: 0.08, engine: { c: 'graphics', level: 6 }, minYear: 27 },
+  { id: 'director', name: 'Adaptive AI director', desc: 'The game reads the player and adapts every encounter.', good: ['survival', 'stealth', 'shooter', 'roguelike', 'action'], cost: 0.12, time: 0.06, engine: { c: 'ai', level: 10 } },
+  { id: 'neural', name: 'Neural interface', desc: 'Controls by thought on Synapse-era hardware.', good: ['simulation', 'rpg', 'adventure', 'rhythm'], universal: 0.01, cost: 0.15, time: 0.08, engine: { c: 'tools', level: 12 }, minYear: 50 },
+  { id: 'holo', name: 'Holographic mode', desc: 'The game leaves the screen.', good: [], universal: 0.04, cost: 0.2, time: 0.1, engine: { c: 'graphics', level: 13 }, minYear: 54 },
+]
+export const GAME_FEATURE_BY_ID = Object.fromEntries(GAME_FEATURES.map(f => [f.id, f]))
+export const FEATURE_SLOTS: Record<SizeId, number> = { small: 1, medium: 2, large: 3, aaa: 4, mmo: 4 }
+
+// ---------- expansion: business ----------
+export const INDIE_STUDIOS = ['Tiny Lantern', 'Bitterroot Games', 'Paper Moth', 'Hollow Oak', 'Static Bloom', 'Gravel & Glow', 'Kettle Fox', 'Two Left Pixels',
+  'Salt Mine Studio', 'Velvet Byte', 'Cardboard Comet', 'Night Owl Works', 'Sundial Games', 'Pocket Thunder', 'Driftwood Labs', 'Neon Barn', 'Little Anvil', 'Quiet Riot Games']
+export const MEDIA_PARTNERS = { merch: ['ToyForge', 'ShirtStack', 'Plushline'], comic: ['Inkwell Comics', 'Panel House'], tv: ['Streamly', 'Polar Pictures TV', 'Channel Nine-Nine'], movie: ['Polar Pictures', 'Titan Media', 'Starlight Studios'], park: ['Wonderworld Parks', 'Gigaland'] }
+export const MEDIA_KINDS = [
+  { id: 'merch', name: 'Merchandise line', fame: 3e5, minYear: 1, weeks: 104, upfront: 1, royalty: 1, release: 0 },
+  { id: 'comic', name: 'Comic series', fame: 6e5, minYear: 6, weeks: 78, upfront: 0.6, royalty: 0.5, release: 0 },
+  { id: 'tv', name: 'TV series', fame: 2e6, minYear: 12, weeks: 104, upfront: 3, royalty: 2, release: 39 },
+  { id: 'movie', name: 'Feature film', fame: 4e6, minYear: 15, weeks: 52, upfront: 8, royalty: 6, release: 78 },
+  { id: 'park', name: 'Theme park ride', fame: 1e7, minYear: 30, weeks: 260, upfront: 15, royalty: 4, release: 104 },
+] as const
+export type MediaKind = (typeof MEDIA_KINDS)[number]['id']
+export const LEGACY_TITLES = [
+  { min: 0, name: 'Garage band' }, { min: 400, name: 'Indie darling' }, { min: 1500, name: 'Respected studio' },
+  { min: 4000, name: 'Industry heavyweight' }, { min: 9000, name: 'Industry titan' }, { min: 18000, name: 'Living legend' }, { min: 35000, name: 'Immortal' },
 ]

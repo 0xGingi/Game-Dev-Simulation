@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test'
-import { AREAS, GENRE_BY_ID, MMO_FEATURE_BY_ID, MMO_FEATURES as MMO_FEATURES_ALL } from './data'
+import { AREAS, GENRE_BY_ID, MMO_FEATURE_BY_ID, MMO_FEATURES as MMO_FEATURES_ALL, RESEARCH } from './data'
 import * as E from './engine'
 import type { EngineLevels, Project, State } from './types'
 
@@ -124,7 +124,7 @@ test('v1 saves migrate', () => {
   for (const k of ['rivals', 'releases', 'awards', 'loans', 'perks', 'weekIn', 'weekOut']) delete s[k]
   s.employees.forEach((e: any) => delete e.traits)
   const m = E.migrate(s)
-  expect(m.version).toBe(10)
+  expect(m.version).toBe(11)
   expect(m.rivals.length).toBeGreaterThan(0)
   run(m, 30)
 })
@@ -484,7 +484,7 @@ test('v9 saves migrate engine versions into tech levels and a legacy engine', ()
   const p = legacy.projects.at(-1)
   p.engineTier = 3; delete p.engine; delete p.build
   const out = E.migrate(legacy)
-  expect(out.version).toBe(10)
+  expect(out.version).toBe(11)
   expect(out.research.some(id => id.startsWith('engine:'))).toBe(false)
   expect(E.researchedLevel(out, 'audio')).toBe(3)
   expect(out.engines.map(e => e.name)).toEqual(['Starter Kit', 'Legacy Engine v3'])
@@ -605,4 +605,167 @@ test('open-sourcing an engine: ends licensing, earns community RP, modern engine
   expect(E.openEngineFans(s, s.engines[0])).toBeGreaterThan(0) // starter kit: 2 levels behind still counts a little
   s.day = 7 * 52 * 30
   expect(E.openEngineFans(s, s.engines[0])).toBe(0) // hopelessly dated
+})
+
+// ---------- expansion ----------
+test('game features: slots, engine requirements, genre fit and cost', () => {
+  const s = rich()
+  s.day = 7 * 52 * 20
+  const spec = { name: 'F', topic: 'fantasy', genre: 'rpg', size: 'small' as const, platforms: ['pc'], alloc: alloc('rpg'), team: everyone(s) }
+  expect(E.canStart(s, { ...spec, features: ['branching', 'coop'] })).toContain('room for 1')
+  expect(E.canStart(s, { ...spec, features: ['voice'] })).toContain('audio 4') // starter engine
+  expect(E.projectCost(s, { ...spec, features: ['branching'] })).toBeGreaterThan(E.projectCost(s, spec))
+  expect(E.featureMult(['branching'], 'rpg')).toBeGreaterThan(1)
+  expect(E.featureMult(['branching'], 'racing')).toBeLessThan(1)
+  const base = project({ genre: 'rpg' })
+  expect(E.evaluate(s, { ...base, features: ['branching'] }).score).toBeGreaterThan(E.evaluate(s, base).score)
+})
+
+test('playtest previews the review; early access sells during development and adds content', () => {
+  const s = rich()
+  s.research.push('playtesting', 'earlyaccess', 'digital')
+  E.startProject(s, { name: 'EA', topic: 'fantasy', genre: 'rpg', size: 'small', platforms: ['pc'], alloc: alloc('rpg'), team: everyone(s) })
+  const p = s.projects[0]
+  expect(E.playtestBlocker(s, p)).toContain('25%')
+  while (p.progress < 0.55) E.tick(s)
+  E.playtest(s, p.id)
+  expect(p.playtest!.score).toBeGreaterThan(0)
+  expect(E.playtestBlocker(s, p)).toContain('Next playtest')
+  E.startEarlyAccess(s, p.id)
+  const pts = AREAS.reduce((a, k) => a + p.points[k], 0)
+  run(s, 7 * 4)
+  expect(p.earlyAccess!.units).toBeGreaterThan(0)
+  expect(AREAS.reduce((a, k) => a + p.points[k], 0)).toBeGreaterThan(pts)
+  while (p.phase === 'dev') E.tick(s)
+  const ea = p.earlyAccess!.units
+  E.releaseProject(s, p.id)
+  expect(s.games.at(-1)!.units).toBeGreaterThanOrEqual(ea)
+})
+
+test('crowdfunding raises money over four weeks', () => {
+  const s = rich()
+  s.research.push('crowdfunding'); s.fans = 50_000
+  E.startProject(s, { name: 'CF', topic: 'fantasy', genre: 'rpg', size: 'small', platforms: ['pc'], alloc: alloc('rpg'), team: everyone(s), crowdfund: true })
+  const p = s.projects[0]
+  run(s, 7 * 5)
+  expect(p.crowdfund!.weeksLeft).toBe(0)
+  expect(p.crowdfund!.raised).toBeGreaterThan(0)
+  expect(p.crowdfund!.backers).toBeGreaterThan(0)
+})
+
+test('publishing: sign a pitch, it ships into your catalog with your share', () => {
+  const s = rich()
+  s.day = 7 * 52 * 8
+  s.research.push('publishing')
+  E.refreshPitches(s)
+  expect(s.pitches).toHaveLength(3)
+  const pitch = s.pitches[0]
+  expect(pitch.lo).toBeLessThanOrEqual(pitch.hi)
+  E.signPitch(s, pitch.id)
+  expect(s.signed).toHaveLength(1)
+  run(s, 7 * (pitch.weeks + 12))
+  const g = s.games.find(x => x.name === pitch.title)
+  if (g) { // 4% of studios fold
+    expect(g.indie).toBe(true)
+    expect(g.pubCut).toBeCloseTo(1 - pitch.share)
+    expect(E.canRemaster(s, g)).toBe(false)
+  }
+  expect(s.signed).toHaveLength(0)
+})
+
+test('branch studios make games in their genre', () => {
+  const s = rich()
+  s.day = 7 * 52 * 16
+  s.research.push('publishing', 'satellite')
+  E.openBranch(s, 'eu', 'strategy')
+  expect(s.branches).toHaveLength(1)
+  E.upgradeBranch(s, s.branches[0].id)
+  run(s, 7 * 40)
+  const made = s.games.filter(g => g.studio === s.branches[0].name)
+  expect(made.length).toBeGreaterThan(0)
+  expect(made.every(g => g.genre === 'strategy' && !g.indie)).toBe(true)
+})
+
+test('media deals: offers for famous franchises, royalties, film releases', () => {
+  const s = rich()
+  s.day = 7 * 52 * 16
+  s.research.push('merch')
+  const gm = ship(s)
+  gm.units = 5e6; gm.userScore = 9
+  for (let i = 1; i < 20 && !s.mediaOffers.length; i++) { s.day = 7 * 13 * (64 + i); E.mediaServicesWeek(s) } // offers come quarterly
+  expect(s.mediaOffers.length).toBeGreaterThan(0)
+  const o = s.mediaOffers[0]
+  const cash = s.cash
+  E.acceptMedia(s, o.id)
+  expect(s.cash).toBeGreaterThan(cash)
+  expect(s.mediaDeals).toHaveLength(1)
+})
+
+test('subscription service grows subscribers and cannibalizes old catalog sales a bit', () => {
+  const s = rich()
+  s.day = 7 * 52 * 30
+  s.research.push('storefront', 'subscription', 'digital')
+  for (let i = 0; i < 16; i++) { const g = ship(s); g.releaseWeek -= 60 }
+  E.launchService(s, 'Pixel Pass')
+  expect(s.service).not.toBeNull()
+  expect(E.inService(s, s.games[0])).toBe(true)
+  run(s, 7 * 20)
+  expect(s.service!.subscribers).toBeGreaterThan(0)
+  E.launchStore(s)
+  run(s, 7 * 10)
+  expect(s.store!.share).toBeGreaterThan(0.02)
+  expect(E.storeBoost(s, 'pc')).toBeGreaterThan(1)
+  expect(E.storeBoost(s, 'nova3')).toBe(1)
+})
+
+test('IPO raises cash; quarters move the share price; going private ends it', () => {
+  const s = rich()
+  s.day = 7 * 52 * 12
+  expect(E.ipoBlocker(s)).toBeNull() // $1B cash is plenty of value
+  const cash = s.cash
+  E.ipo(s)
+  expect(s.cash).toBeGreaterThan(cash)
+  expect(E.ownership(s)).toBeCloseTo(0.7)
+  run(s, 7 * 14)
+  expect(s.stock!.history.length).toBeGreaterThan(1)
+  E.sellShares(s, 0.1)
+  expect(E.ownership(s)).toBeCloseTo(0.6)
+  E.goPrivate(s)
+  expect(s.stock).toBeNull()
+})
+
+test('legacy, expo and retirement', () => {
+  const s = rich()
+  ship(s)
+  expect(E.legacyScore(s)).toBeGreaterThan(0)
+  expect(E.legacyTitle(0)).toBe('Garage band')
+  s.day = 7 * 52 * 20; s.fans = 2e5
+  E.startProject(s, { name: 'Hype', topic: 'fantasy', genre: 'rpg', size: 'small', platforms: ['pc'], alloc: alloc('rpg'), team: everyone(s) })
+  const hype = s.projects[0].hype
+  E.hostExpo(s)
+  expect(s.projects[0].hype).toBeGreaterThan(hype)
+  expect(E.expoBlocker(s)).toContain('Next expo')
+  E.retire(s)
+  expect(s.retired!.title).toBeTruthy()
+  const day = s.day
+  E.tick(s)
+  expect(s.day).toBe(day) // the clock stops
+})
+
+test('v10 saves gain the expansion fields', () => {
+  const s = rich() as any
+  s.version = 10
+  for (const k of ['pitches', 'signed', 'branches', 'mediaOffers', 'mediaDeals', 'service', 'store', 'stock', 'lastExpo', 'retired']) delete s[k]
+  const out = E.migrate(s)
+  expect(out.version).toBe(11)
+  expect(out.pitches).toEqual([])
+  expect(out.lastExpo).toBe(-999)
+  expect(out.retired).toBeNull()
+})
+
+test('the tech tree reaches level 15 and late consoles exist', () => {
+  expect(RESEARCH.some(r => r.id === 'tech:graphics:15')).toBe(true)
+  const s = rich()
+  s.day = 7 * 52 * 59
+  expect(E.availablePlatforms(s).some(p => p.id === 'holo')).toBe(true)
 })

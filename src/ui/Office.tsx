@@ -78,7 +78,7 @@ function PerkArt({ id }: { id: string }): ReactNode {
 
 // ---------- people ----------
 function activityIcon(s: State, e: Employee): IconName {
-  if (e.away) return ({ vacation: 'beach', training: 'book', conference: 'mic' } as const)[e.away.kind]
+  if (e.away) return ({ vacation: 'beach', training: 'book', conference: 'mic', strike: 'fire' } as const)[e.away.kind]
   if (e.assignment.startsWith('dev:')) {
     const p = projectOf(s, e)
     return !p ? 'sleep' : p.crunch ? 'fire' : p.contract ? 'briefcase' : p.phase === 'polish' ? 'bug' : 'idea'

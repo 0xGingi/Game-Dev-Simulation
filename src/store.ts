@@ -28,6 +28,21 @@ const listeners = new Set<() => void>()
 const emit = () => { version++; listeners.forEach(l => l()) }
 const subscribe = (l: () => void) => { listeners.add(l); return () => listeners.delete(l) }
 
+// ---------- hall of fame: finished careers, kept across games in this browser ----------
+const HALL = 'studio-sim-hall'
+export interface HallEntry { company: string; legacy: number; title: string; years: number; games: number; reason: string; at: number }
+export function hallOfFame(): HallEntry[] {
+  try { return JSON.parse(localStorage.getItem(HALL) ?? '[]') } catch { return [] }
+}
+export function recordRetirement(s: State) {
+  if (!s.retired) return
+  const list = hallOfFame()
+  if (list.some(e => e.company === s.company && e.at === s.retired!.week)) return
+  list.push({ company: s.company, legacy: s.retired.legacy, title: s.retired.title, years: Math.floor(s.retired.week / 52) + 1, games: s.games.length, reason: s.retired.reason, at: s.retired.week })
+  list.sort((a, b) => b.legacy - a.legacy)
+  try { localStorage.setItem(HALL, JSON.stringify(list.slice(0, 20))) } catch { /* ignore */ }
+}
+
 export function save() {
   try { localStorage.setItem(KEY, JSON.stringify(state)) } catch { /* storage full/blocked: keep playing */ }
 }

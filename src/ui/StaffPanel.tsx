@@ -32,7 +32,7 @@ function EmployeeRow({ s, e, selected }: { s: State; e: Employee; selected: bool
   const lives = s.games.filter(g => g.mmo?.online)
   const supportable = s.games.filter(g => !g.mmo && (g.dlc.active || E.week(s) - g.releaseWeek < 156 || e.assignment === `support:${g.id}`))
   const fair = E.fairSalary(s, e)
-  const away = e.away && ({ vacation: `On vacation (${e.away.days}d)`, training: `Training ${e.away.skill} (${e.away.days}d)`, conference: `At a conference (${e.away.days}d)` })[e.away.kind]
+  const away = e.away && ({ vacation: `On vacation (${e.away.days}d)`, training: `Training ${e.away.skill} (${e.away.days}d)`, conference: `At a conference (${e.away.days}d)`, strike: `On strike (${e.away.days}d)` })[e.away.kind]
   return (
     <div className={`card emp ${selected ? 'selected' : ''}`} id={`emp-${e.id}`}>
       <div className="row between">

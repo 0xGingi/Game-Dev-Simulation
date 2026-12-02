@@ -10,6 +10,11 @@ import { competition, rivalWeek, seedRivals, yearEndAwards } from './rivals'
 import { rollEvent } from './events'
 import { allLevels, communityRp, licensingIncome, starterEngine } from './engines'
 import { eraMult, goalsWeek, newGoals, rollEra } from './goals'
+import { featureRevenue, featureTail } from './features'
+import { productionWeek } from './production'
+import { publishingWeek, refreshPitches } from './publishing'
+import { inService, mediaServicesWeek, storeBoost } from './media'
+import { stockWeek } from './stock'
 import { hardwareWeek } from './hardware'
 import { checkMilestones } from './milestones'
 import { esportsWeek } from './esports'
@@ -29,9 +34,15 @@ export * from './esports'
 export * from './layout'
 export * from './engines'
 export * from './goals'
+export * from './features'
+export * from './production'
+export * from './publishing'
+export * from './media'
+export * from './stock'
+export * from './legacy'
 export { resolveEvent } from './events'
 
-const SAVE_VERSION = 10
+const SAVE_VERSION = 11
 
 // ---------- new game / saves ----------
 export function newGame(company = 'Pixel Forge', tutorial = false): State {
@@ -44,6 +55,7 @@ export function newGame(company = 'Pixel Forge', tutorial = false): State {
     rivals: [], releases: [], awards: [], event: null, eventCooldown: 8,
     loans: [], perks: [], layout: emptyLayout(0), tutorial: tutorial ? 0 : -1,
     engines: [], licensedEngine: null, pc: defaultPc(), goals: { year: 0, base: { income: 0, games: 0, research: 0, contracts: 0 }, list: [] }, era: null,
+    ...expansionDefaults(),
   }
   s.engines.push(starterEngine(s))
   s.employees.push({
@@ -59,6 +71,10 @@ export function newGame(company = 'Pixel Forge', tutorial = false): State {
 }
 
 /** Set missing fields only. */
+/** State introduced by the big expansion (save v11). */
+const expansionDefaults = (): Pick<State, 'pitches' | 'signed' | 'branches' | 'mediaOffers' | 'mediaDeals' | 'service' | 'store' | 'stock' | 'lastExpo' | 'retired'> => ({
+  pitches: [], signed: [], branches: [], mediaOffers: [], mediaDeals: [], service: null, store: null, stock: null, lastExpo: -999, retired: null,
+})
 const defaultPc = () => Object.fromEntries(PC_PARTS.map(p => [p.id, 1]))
 const fill = <T extends object>(obj: T, defaults: Partial<T>) => Object.assign(obj, { ...defaults, ...obj })
 
@@ -164,6 +180,12 @@ export function migrate(raw: State): State {
     newGoals(s)
     s.version = 10
   }
+  if (s.version < 11) {
+    fill(s, expansionDefaults())
+    for (const p of s.projects) fill(p, { features: [], playtest: null, earlyAccess: null, crowdfund: null })
+    // the tech tree, PC parts and server tiers now go further; nothing to convert
+    s.version = 11
+  }
   return s
 }
 
@@ -174,7 +196,7 @@ export function weeklySales(s: State, gm: Game) {
   const size = SIZE_BY_ID[gm.size]
   const appeal = (gm.userScore / 10) ** 3
   // Classics keep selling: tail floor rises with quality; digital storefronts and mod scenes fatten it.
-  const tail = (0.012 + 0.05 * (gm.userScore / 10) ** 2) * (has(s, 'digital') ? 2 : 1) * (gm.modTools ? 1.6 : 1) * (gm.esports ? 1.4 : 1) * (gm.openSource ? 1.5 : 1)
+  const tail = (0.012 + 0.05 * (gm.userScore / 10) ** 2) * (has(s, 'digital') ? 2 : 1) * (gm.modTools ? 1.6 : 1) * (gm.esports ? 1.4 : 1) * (gm.openSource ? 1.5 : 1) * featureTail(gm.features)
   const decay = 2 + gm.userScore * 0.9
   const onSale = gm.discountWeeks > 0
   const price = onSale ? gm.price * 0.5 : gm.price
@@ -184,6 +206,8 @@ export function weeklySales(s: State, gm: Game) {
   const bump = w >= gm.bumpWeek ? 1 + gm.bumpSize * Math.exp(-(w - gm.bumpWeek) / 3) : 1
   const series = gm.entry > 1 ? 1 + 0.15 * Math.min(3, gm.entry - 1) : 1
   let units = 0
+  let gross = 0 // units weighted by how much of the price you keep on each platform
+  const subscribed = inService(s, gm) ? 0.75 : 1 // some players play it on your subscription instead
   for (const gp of gm.platforms) {
     const p = platformById(s, gp.id)
     const age = w - gp.week
@@ -194,11 +218,13 @@ export function weeklySales(s: State, gm: Game) {
     const saturation = Math.max(0.2, 1 - gp.sold / Math.max(1, potential)) // ponytail: floor = new players keep discovering it
     const fanBoost = 1 + 0.35 * Math.log10(1 + s.fans / 5000) * Math.exp(-age / 4) // ponytail: log keeps the fan loop from snowballing
     const fanPort = gp.community ? 0.15 : 1 // fan-made ports reach a small slice of an official release
-    const u = sround(audience * appeal * 0.012 * size.reach * series * curve * hype * fanBoost * bump * saturation * priceMult * eraMult(s, gm, gp.id) * fanPort * rand(0.9, 1.1))
+    const u = sround(audience * appeal * 0.012 * size.reach * series * curve * hype * fanBoost * bump * saturation * priceMult * eraMult(s, gm, gp.id) * fanPort * subscribed * rand(0.9, 1.1))
     gp.sold += u
     units += u
+    gross += u * storeBoost(s, gp.id)
   }
-  return { units, revenue: units * price * 0.7 * (1 - gm.pubCut) } // 30% platform/retail cut, then the publisher's share
+  // 30% platform/retail cut (less through your own store), then the publisher's share
+  return { units, revenue: gross * price * 0.7 * (1 - gm.pubCut) * featureRevenue(gm.features) }
 }
 
 const gameById = (s: State, id: number) => s.games.find(x => x.id === id)
@@ -236,7 +262,7 @@ export function patch(s: State, id: number) {
 /** Every missing port across the catalog, newest games first. */
 // ---------- open source ----------
 export const OPEN_SOURCE_AGE = WEEKS_PER_YEAR * 2
-export const canOpenSource = (s: State, gm: Game) => !gm.openSource && !gm.mmo?.online && week(s) - gm.releaseWeek >= OPEN_SOURCE_AGE
+export const canOpenSource = (s: State, gm: Game) => !gm.openSource && !gm.indie && !gm.mmo?.online && week(s) - gm.releaseWeek >= OPEN_SOURCE_AGE
 export const openGameFans = (gm: Game) => Math.round(500 + gm.units * 0.03 * (gm.userScore / 10) ** 2)
 /** Fans port open-source games to every platform. They sell at tail level there: no launch spike. */
 function communityPorts(s: State, gm: Game) {
@@ -285,7 +311,7 @@ export const MAX_DLC = 6
 export const dlcCost = (s: State, gm: Game) => Math.round(8000 * SIZE_BY_ID[gm.size].reach * (1 + 0.05 * (year(s) - 1)))
 export function startDlc(s: State, id: number, auto = false) {
   const gm = gameById(s, id)
-  if (!gm || gm.mmo || gm.openSource || gm.dlc.active || gm.dlc.count >= MAX_DLC || s.cash < dlcCost(s, gm)) return
+  if (!gm || gm.mmo || gm.openSource || gm.indie || gm.dlc.active || gm.dlc.count >= MAX_DLC || s.cash < dlcCost(s, gm)) return
   spend(s, dlcCost(s, gm), 'production')
   gm.dlc = { ...gm.dlc, active: true, progress: 0, need: Math.round(25 * SIZE_BY_ID[gm.size].reach * (1 + gm.dlc.count * 0.3)) }
   log(s, auto ? `The support team starts on DLC ${gm.dlc.count + 1} for "${gm.name}".` : `DLC ${gm.dlc.count + 1} for "${gm.name}" is in production. Assign a support team in Staff.`)
@@ -325,6 +351,7 @@ export function buyResearch(s: State, id: string) {
   spend(s, r.cash, 'research')
   s.research.push(id)
   log(s, `Research complete: ${r.name}.`, 'good')
+  if (id === 'publishing') refreshPitches(s) // first indie pitches arrive right away
 }
 export function moveOffice(s: State, tier: number) {
   const o = OFFICES[tier]
@@ -386,7 +413,7 @@ function weekTick(s: State) {
       if (gm.mmo) gm.history[gm.history.length - 1] += Math.round(revenue)
       else pushCapped(gm.history, Math.round(revenue))
       earn(s, revenue, 'sales')
-      s.fans += Math.round(units * 0.01 * (gm.userScore / 10) ** 2)
+      s.fans += Math.round(units * 0.01 * (gm.userScore / 10) ** 2 * (gm.studio ? 0.3 : 1)) // other studios' games win you fewer fans
     }
     if (!gm.mmo) supportWeek(s, gm)
     if (gm.openSource) communityPorts(s, gm)
@@ -407,6 +434,10 @@ function weekTick(s: State) {
   s.loans = s.loans.filter(l => l.weeksLeft > 0)
 
   projectsWeek(s)
+  productionWeek(s)
+  publishingWeek(s)
+  mediaServicesWeek(s)
+  stockWeek(s)
   hardwareWeek(s)
   staffWeek(s)
 
@@ -450,7 +481,7 @@ function weekTick(s: State) {
 }
 
 export function tick(s: State) {
-  if (s.gameOver) return
+  if (s.gameOver || s.retired) return
   s.day++
   devDay(s)
   staffDay(s)

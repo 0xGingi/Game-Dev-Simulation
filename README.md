@@ -50,6 +50,9 @@ set `CLIENT_IP_HEADER` if your proxy passes the client IP; otherwise the socket 
   - `hardware.ts` consoles, generations, third-party · `esports.ts` pro leagues
   - `layout.ts` office floor plan & seating bonuses · `milestones.ts` achievements
   - `engines.ts` engine tech levels, custom engine builds, licensing · `goals.ts` yearly goals & market eras
+  - `features.ts` per-game features · `production.ts` playtests, early access, crowdfunding
+  - `publishing.ts` indie pitches & branch studios · `media.ts` franchise media, subscription service, storefront
+  - `stock.ts` IPO & quarterly results · `legacy.ts` legacy score, retirement, your own expo
 - `src/ui/` React panels, the SVG office, tutorial, sounds. `src/store.ts` clock + local saves, `src/cloud.ts` cloud client.
 - `server/` cloud-save API + static file server. `scripts/balance.ts` tuning harness.
 - Controls: space = pause, 1/2/3 = speed.

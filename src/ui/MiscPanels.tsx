@@ -116,6 +116,32 @@ function SaveTools({ s }: { s: State }) {
   )
 }
 
+function Legacy({ s }: { s: State }) {
+  const score = E.legacyScore(s)
+  const next = E.nextTitle(score)
+  const expo = E.expoBlocker(s)
+  return (
+    <>
+      <h2>Legacy</h2>
+      <div className="grid2">
+        <div className="card">
+          <p><span className="legacy-score">{score.toLocaleString()}</span> <b>{E.legacyTitle(score)}</b></p>
+          {next && <Bar value={score} max={next.min} color="var(--gold)" label={`${next.name} at ${next.min.toLocaleString()}`} />}
+          <p className="muted small-print">Great games that sold well, awards, milestones, fans and consoles all add to your legacy.</p>
+          {E.year(s) >= E.RETIRE_YEAR
+            ? <button className="ghost" onClick={() => ask(`Retire now with a legacy of ${score.toLocaleString()} (${E.legacyTitle(score)})? Your career ends and it goes into the hall of fame.`, () => act(st => E.retire(st)), { confirmLabel: 'Retire', danger: true })}><Icon name="trophy" /> Retire</button>
+            : <p className="muted small-print">You can retire from year {E.RETIRE_YEAR}.</p>}
+        </div>
+        <div className="card">
+          <b>{s.company} Expo</b>
+          <p className="muted">Host your own yearly showcase: +25 hype for every game in development, a sales bump for recent releases, and 3% more fans.</p>
+          <button disabled={!!expo} title={expo ?? ''} onClick={() => act(st => E.hostExpo(st))}><Icon name="party" /> {expo && expo !== 'Not enough cash' ? expo : `Host expo · ${money(E.expoCost(s))}`}</button>
+        </div>
+      </div>
+    </>
+  )
+}
+
 export function CompanyPanel({ s }: { s: State }) {
   const ledger = s.ledger.slice(-52)
   const recent = s.ledger.slice(-12)
@@ -155,6 +181,8 @@ export function CompanyPanel({ s }: { s: State }) {
         ))}
       </div>
       <p className="muted small-print">Contracts delivered: {s.stats.contracts} · missed: {s.stats.contractsFailed}</p>
+
+      <Legacy s={s} />
 
       <h2>Goals for year {s.goals.year}</h2>
       <div className="research-grid">
@@ -275,6 +303,12 @@ export function HelpPanel() {
       <p>Rival studios announce games weeks ahead. Launching next to strong releases in the same genre <i>on the same platforms</i> cuts your launch sales, so check the Market tab and time your releases. Rivals publish where the audience is — including your own consoles, if they sell. Year-end awards boost fans and sales. With enough cash you can acquire rivals — they pay dividends and stop competing.</p>
       <h3>Engines</h3>
       <p>Research engine tech in six tracks (graphics, audio, AI, physics, networking, tools) in the <b>Engines</b> tab, then build your own engines from it. A build takes a project slot and a tech-heavy team. Reviews judge an engine by what its genre cares about against what the year expects, so a cheap audio-heavy engine can carry a rhythm game. Tools speed up development, and MMOs need Networking 2+. License an engine to rivals for weekly income — it only sells while it's modern.</p>
+      <h3>Features & production</h3>
+      <p>Each game gets feature slots (1 for small up to 4 for AAA and MMO; Advanced features research adds one). Multiplayer, open world, branching stories and more each cost budget and time; reviewers reward features that suit the genre and frown at odd ones. Some need a strong enough engine. Research the Playtest lab to preview reviews mid-development, Early access to sell unfinished games for income and feedback (at the cost of launch hype), and Crowdfunding to fund new games from backers, who expect a good game delivered on time.</p>
+      <h3>Business</h3>
+      <p>The Business tab grows with research. <b>Publishing</b>: fund indie pitches for a share of their sales (Talent scouting sharpens the estimates). <b>Studios</b>: open branch studios abroad that make games in their specialty genre. <b>Media</b>: famous franchises attract merch, comic, TV, film and theme park deals; films can be hits or flops. <b>Services</b>: your own PC store keeps the platform cut and earns fees; a subscription service turns the back catalog into monthly income (those games sell a bit less on their own). <b>Stock</b>: an IPO raises cash, then quarterly results move the share price; drop below 50% ownership and the board can make demands after bad quarters.</p>
+      <h3>Endgame</h3>
+      <p>The tech tree now runs to level 15, workstations to tier 10 and servers to tier 9, with new consoles until year 58. Your legacy score tracks your career; from year {E.RETIRE_YEAR} you can retire into this browser's hall of fame, or accept a buyout offer. Big studios can host their own yearly expo. Watch out for strikes when morale collapses, crunch exposés, and patent lawsuits.</p>
       <h3>Workstations, goals & eras</h3>
       <p>Upgrade every desk's CPU, graphics card, memory, storage, sound card and monitor in the Company tab as new parts come out: each tier gives a small permanent boost. Each year brings three optional goals with rewards. From year 3, market eras (golden ages, crashes, console wars, indie booms…) shift what sells for a year or two.</p>
       <h3>MMOs</h3>
