@@ -10,15 +10,8 @@ import { money } from './format'
 import { Icon } from './icons'
 import { Select } from './Select'
 import { ask, askText } from './ask'
+import { GROUP_NAMES, inResearchTab, researchGroup } from './researchGroups'
 
-const GROUPS: [string, (id: string) => boolean][] = [
-  ['Production', id => id.startsWith('size:') || id === 'qa' || id === 'analytics'],
-  ['Technology', id => id === 'netcode' || id === 'hardware'],
-  ['Online & live ops', id => ['servertech', 'liveops', 'anticheat'].includes(id)],
-  ['Business', id => id.startsWith('marketing:') || id === 'digital'],
-  ['Genres', id => id.startsWith('genre:')],
-  ['Topics', id => id.startsWith('topic:')],
-]
 
 /** Assign or remove full-time researchers without going to the Staff tab. */
 function Researchers({ s }: { s: State }) {
@@ -50,8 +43,8 @@ export function ResearchPanel({ s }: { s: State }) {
     <div>
       <p className="hint">You have <b>{Math.floor(s.rp)} RP</b>{rate > 0 && <> · +{rate.toFixed(0)}/week from researchers</>}. Every game you make earns RP as it's developed; researchers earn it full time.</p>
       <Researchers s={s} />
-      {GROUPS.map(([name, match]) => {
-        const items = RESEARCH.filter(r => match(r.id) && !E.has(s, r.id))
+      {GROUP_NAMES.map(name => {
+        const items = RESEARCH.filter(r => inResearchTab(r.id) && researchGroup(r.id) === name && !E.has(s, r.id))
         if (!items.length) return null
         return (
           <section key={name}>

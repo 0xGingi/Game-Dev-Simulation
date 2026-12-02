@@ -12,12 +12,22 @@ import { Select } from './Select'
 const SECTIONS = ['Publishing', 'Studios', 'Media', 'Services', 'Stock'] as const
 type Section = (typeof SECTIONS)[number]
 
-const Locked = ({ id, extra }: { id: string; extra?: string }) => (
-  <p className="empty">Research <b>{RESEARCH_BY_ID[id].name}</b> to unlock this.{extra ? ` ${extra}` : ''}</p>
-)
+/** What's needed to unlock a section: the research, its price, when it becomes available and what it requires first. */
+function Locked({ s, id, extra }: { s: State; id: string; extra?: string }) {
+  const r = RESEARCH_BY_ID[id]
+  const chain: string[] = []
+  for (let req = r.requires; req && !E.has(s, req); req = RESEARCH_BY_ID[req].requires) chain.unshift(RESEARCH_BY_ID[req].name)
+  const when = r.minYear && E.year(s) < r.minYear ? ` It becomes available in year ${r.minYear}.` : ''
+  return (
+    <p className="empty">
+      Research <b>{r.name}</b> in the Research tab to unlock this ({r.rp} RP{r.cash ? ` + ${money(r.cash)}` : ''}).{when}
+      {chain.length > 0 && <> First you need: {chain.join(' → ')}.</>}{extra ? ` ${extra}` : ''}
+    </p>
+  )
+}
 
 function Publishing({ s }: { s: State }) {
-  if (!E.has(s, 'publishing')) return <Locked id="publishing" extra="Fund indie studios' games and keep a share of every sale." />
+  if (!E.has(s, 'publishing')) return <Locked s={s} id="publishing" extra="Fund indie studios' games and keep a share of every sale." />
   const w = E.week(s)
   return (
     <>
@@ -55,7 +65,7 @@ function Publishing({ s }: { s: State }) {
 function Studios({ s }: { s: State }) {
   const [region, setRegion] = useState('')
   const [genre, setGenre] = useState(GENRES[0].id)
-  if (!E.has(s, 'satellite')) return <Locked id="satellite" extra="Open branch studios abroad that make games for your catalog." />
+  if (!E.has(s, 'satellite')) return <Locked s={s} id="satellite" extra="Open branch studios abroad that make games for your catalog." />
   const free = E.BRANCH_REGIONS.filter(r => !s.branches.some(b => b.region === r.id))
   const genres = GENRES.filter(g => (g.year ?? 1) <= E.year(s))
   return (
@@ -94,7 +104,7 @@ function Studios({ s }: { s: State }) {
 }
 
 function Media({ s }: { s: State }) {
-  if (!E.has(s, 'merch')) return <Locked id="merch" extra="Sell your franchises to film, TV, comics and merchandise partners." />
+  if (!E.has(s, 'merch')) return <Locked s={s} id="merch" extra="Sell your franchises to film, TV, comics and merchandise partners." />
   const fr = E.franchises(s).slice(0, 6)
   const w = E.week(s)
   return (
@@ -139,7 +149,7 @@ function Services({ s }: { s: State }) {
   return (
     <>
       <h3>Storefront</h3>
-      {!E.has(s, 'storefront') ? <Locked id="storefront" /> : st ? (
+      {!E.has(s, 'storefront') ? <Locked s={s} id="storefront" /> : st ? (
         <div className="card">
           <div className="stats">
             <Stat label="PC market share">{pct(st.share)}</Stat>
@@ -155,7 +165,7 @@ function Services({ s }: { s: State }) {
           <button disabled={s.cash < E.storeLaunchCost(s)} onClick={() => act(x => E.launchStore(x))}>Launch store · {money(E.storeLaunchCost(s))}</button></div>
       )}
       <h3>Subscription service</h3>
-      {!E.has(s, 'subscription') ? <Locked id="subscription" /> : sv ? (
+      {!E.has(s, 'subscription') ? <Locked s={s} id="subscription" /> : sv ? (
         <div className="card">
           <div className="stats">
             <Stat label="Subscribers">{num(sv.subscribers)}</Stat>
