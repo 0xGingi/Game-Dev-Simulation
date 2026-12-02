@@ -254,7 +254,8 @@ export const RESEARCH: Research[] = [
     const level = i + 2
     return {
       id: `tech:${c.id}:${level}`, name: `${c.name} ${level}`, desc: `${c.desc} Lets you build engines with ${c.name} level ${level}.`,
-      rp: Math.round(40 * level ** 2), cash: 5000 * level ** 2, minYear: techYear(level),
+      // ponytail: RP grows ~L^1.5 so it keeps pace with income (which grows ~linearly with the year)
+      rp: Math.round(60 * level ** 1.5), cash: 5000 * level ** 2, minYear: techYear(level),
       requires: level > 2 ? `tech:${c.id}:${level - 1}` : c.id === 'network' ? 'netcode' : undefined,
     }
   })),
@@ -266,7 +267,7 @@ export const RESEARCH: Research[] = [
   { id: 'servertech', name: 'Server tech', desc: 'MMO servers hold 50% more players and cost 25% less.', rp: 1200, cash: 2e5, requires: 'netcode' },
   { id: 'liveops', name: 'Live-ops tooling', desc: 'Live teams produce MMO content 50% faster.', rp: 1000, cash: 1.5e5, requires: 'size:mmo' },
   { id: 'esports', name: 'Esports leagues', desc: 'Run professional leagues for competitive games (Action, Shooter, Strategy, Racing).', rp: 1000, cash: 1.5e5, minYear: 8 },
-  { id: 'hardware', name: 'Hardware lab', desc: 'Design and launch your own game console.', rp: 6000, cash: 2e6, minYear: 14, requires: 'tech:graphics:4' },
+  { id: 'hardware', name: 'Hardware lab', desc: 'Design and launch your own game console.', rp: 4000, cash: 2e6, minYear: 14, requires: 'tech:graphics:4' },
   { id: 'anticheat', name: 'Anti-cheat & moderation', desc: 'MMO base churn reduced and satisfaction up.', rp: 800, cash: 1e5, requires: 'size:mmo' },
 ]
 

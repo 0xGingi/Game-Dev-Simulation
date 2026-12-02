@@ -3,7 +3,7 @@
 //   bun run balance expert 20 3     # profile, years, runs
 // "casual" plays like a reasonable human (guesses genre mixes, polishes impatiently, hires slowly);
 // "expert" knows every hidden number and never stops working.
-import { GENRE_BY_ID, MARKETING, MMO_FEATURES, OFFICES, PC_PARTS, PERKS, RESEARCH, SIZE_BY_ID, type Area, type SizeId } from '../src/sim/data'
+import { GENRE_BY_ID, MARKETING, MMO_FEATURES, OFFICES, PC_PARTS, PERKS, RESEARCH, RESEARCH_BY_ID, SIZE_BY_ID, type Area, type SizeId } from '../src/sim/data'
 import * as E from '../src/sim/engine'
 import type { State } from '../src/sim/types'
 
@@ -116,7 +116,9 @@ function monthly(s: State, expert: boolean) {
 
 function play(expert: boolean) {
   const s = E.newGame('Bot')
-  const rows: { cash: number; games: number; score: number; staff: number; fans: number; research: number; lead: number; mix: string }[] = []
+  const rows: { cash: number; games: number; score: number; staff: number; fans: number; research: number; lead: number; rpYear: number; mix: string }[] = []
+  const earnedRp = () => s.rp + s.research.reduce((sum, id) => sum + RESEARCH_BY_ID[id].rp, 0)
+  let lastRp = 0, hardwareYear = 0
   for (let day = 1; day <= 364 * YEARS && !s.gameOver; day++) {
     if (s.event) E.resolveEvent(s, Math.max(0, s.event.options.findIndex(o => !o.disabled)))
     s.lastReview = null
@@ -133,24 +135,27 @@ function play(expert: boolean) {
     if (day % 28 === 0) monthly(s, expert)
     E.tick(s)
     if (day % 364 === 0) {
+      if (!hardwareYear && E.has(s, 'hardware')) hardwareYear = day / 364
+      const rpYear = Math.round(earnedRp() - lastRp); lastRp = earnedRp()
       const recent = s.games.slice(-5)
       const year = s.ledger.slice(-52)
       const sum = (k: 'in' | 'out') => year.reduce<Record<string, number>>((acc, l) => { for (const [src, v] of Object.entries(l[k])) acc[src] = (acc[src] ?? 0) + v; return acc }, {})
       const fmt = (o: Record<string, number>) => Object.entries(o).sort((a, b) => b[1] - a[1]).slice(0, 4).map(([k, v]) => `${k} ${E.money(v)}`).join(', ')
-      rows.push({ cash: s.cash, games: s.games.length, score: recent.length ? recent.reduce((a, g) => a + g.score, 0) / recent.length : 0, staff: s.employees.length, fans: s.fans, research: s.research.length, lead: E.engineQuality(E.bestEngine(s).levels) - E.eraLevel(E.year(s)), mix: `in: ${fmt(sum('in'))} | out: ${fmt(sum('out'))}` })
+      rows.push({ cash: s.cash, games: s.games.length, score: recent.length ? recent.reduce((a, g) => a + g.score, 0) / recent.length : 0, staff: s.employees.length, fans: s.fans, research: s.research.length, lead: E.engineQuality(E.bestEngine(s).levels) - E.eraLevel(E.year(s)), rpYear, mix: `in: ${fmt(sum('in'))} | out: ${fmt(sum('out'))}` })
     }
   }
-  return { rows, bankrupt: s.gameOver, awards: s.awards.filter(a => a.mine).length, total: s.awards.length }
+  return { rows, hardwareYear, bankrupt: s.gameOver, awards: s.awards.filter(a => a.mine).length, total: s.awards.length }
 }
 
 const median = (xs: number[]) => { const a = [...xs].sort((x, y) => x - y); return a[Math.floor(a.length / 2)] ?? 0 }
 const results = Array.from({ length: RUNS }, () => play(profile === 'expert'))
 console.log(`profile=${profile} runs=${RUNS} bankrupt=${results.filter(x => x.bankrupt).length} awards won (median)=${median(results.map(x => x.awards))}/${median(results.map(x => x.total))}`)
-console.log(`year      cash   games  score  staff     fans  research/${RESEARCH.length}  engine±era`)
+console.log(`hardware lab researched (median year, 0 = never): ${median(results.map(x => x.hardwareYear || 99)) === 99 ? 'never' : median(results.map(x => x.hardwareYear || 99))}`)
+console.log(`year      cash   games  score  staff     fans  research/${RESEARCH.length}  engine±era   RP/yr`)
 for (let y = 0; y < YEARS; y++) {
   const at = results.map(x => x.rows[y]).filter(Boolean)
   if (!at.length) break
-  const m = (k: 'cash' | 'games' | 'score' | 'staff' | 'fans' | 'research' | 'lead') => median(at.map(x => x[k]))
-  console.log(`Y${String(y + 1).padEnd(3)} ${E.money(m('cash')).padStart(10)} ${String(m('games')).padStart(6)} ${m('score').toFixed(1).padStart(6)} ${String(m('staff')).padStart(6)} ${String(m('fans')).padStart(8)} ${String(m('research')).padStart(9)} ${m('lead').toFixed(1).padStart(10)}`)
+  const m = (k: 'cash' | 'games' | 'score' | 'staff' | 'fans' | 'research' | 'lead' | 'rpYear') => median(at.map(x => x[k]))
+  console.log(`Y${String(y + 1).padEnd(3)} ${E.money(m('cash')).padStart(10)} ${String(m('games')).padStart(6)} ${m('score').toFixed(1).padStart(6)} ${String(m('staff')).padStart(6)} ${String(m('fans')).padStart(8)} ${String(m('research')).padStart(9)} ${m('lead').toFixed(1).padStart(10)} ${String(m('rpYear')).padStart(7)}`)
   if ((y + 1) % 5 === 0) console.log(`      run 1 last 52wk → ${at[0].mix}`)
 }
