@@ -167,7 +167,7 @@ export interface Game {
   kind: 'new' | 'sequel' | 'remaster'
   pubCut: number
   pubName: string | null
-  dlc: { count: number; progress: number; need: number; active: boolean }
+  dlc: { count: number; progress: number; need: number; active: boolean; auto?: boolean } // auto: start the next DLC when one ships
   bumpWeek: number // last time something reignited sales (DLC, award, streamer...)
   bumpSize: number
   modTools: boolean

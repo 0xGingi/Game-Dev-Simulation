@@ -262,17 +262,22 @@ export function port(s: State, id: number, platform: string, quiet = false) {
 // ---------- DLC & post-launch support ----------
 export const MAX_DLC = 6
 export const dlcCost = (s: State, gm: Game) => Math.round(8000 * SIZE_BY_ID[gm.size].reach * (1 + 0.05 * (year(s) - 1)))
-export function startDlc(s: State, id: number) {
+export function startDlc(s: State, id: number, auto = false) {
   const gm = gameById(s, id)
   if (!gm || gm.mmo || gm.dlc.active || gm.dlc.count >= MAX_DLC || s.cash < dlcCost(s, gm)) return
   spend(s, dlcCost(s, gm), 'production')
   gm.dlc = { ...gm.dlc, active: true, progress: 0, need: Math.round(25 * SIZE_BY_ID[gm.size].reach * (1 + gm.dlc.count * 0.3)) }
-  log(s, `DLC ${gm.dlc.count + 1} for "${gm.name}" is in production. Assign a support team in Staff.`)
+  log(s, auto ? `The support team starts on DLC ${gm.dlc.count + 1} for "${gm.name}".` : `DLC ${gm.dlc.count + 1} for "${gm.name}" is in production. Assign a support team in Staff.`)
+}
+export function setAutoDlc(s: State, id: number, on: boolean) {
+  const gm = gameById(s, id)
+  if (gm) gm.dlc.auto = on
 }
 
 function supportWeek(s: State, gm: Game) {
   const production = teamOn(s, `support:${gm.id}`).reduce((sum, e) => sum + contentRate(s, e), 0)
   if (!production) return
+  if (!gm.dlc.active && gm.dlc.auto) startDlc(s, gm.id, true) // stays inactive if maxed or unaffordable
   if (!gm.dlc.active) { fixBugs(gm, production * 0.5); return }
   gm.dlc.progress += production
   if (gm.dlc.progress < gm.dlc.need) return
@@ -283,7 +288,7 @@ function supportWeek(s: State, gm: Game) {
   earn(s, revenue, 'dlc')
   gm.revenue += revenue
   if (gm.history.length) gm.history[gm.history.length - 1] += Math.round(revenue)
-  gm.dlc = { count: gm.dlc.count + 1, progress: 0, need: 0, active: false }
+  gm.dlc = { ...gm.dlc, count: gm.dlc.count + 1, progress: 0, need: 0, active: false }
   gm.userScore = clamp(gm.userScore + 0.1, 1, Math.max(gm.userScore, Math.min(10, gm.score + 1.5)))
   gm.bumpWeek = week(s)
   gm.bumpSize = 0.7

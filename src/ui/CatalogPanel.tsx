@@ -83,7 +83,13 @@ function GameCard({ s, g, onPlan }: { s: State; g: Game; onPlan: (p: Preset) => 
                 options={idle.map(e => ({ value: String(e.id), label: e.name }))} />
             )}
           </div>
-          {support.length > 0 && !g.dlc.active && <small className="muted">The support team is fixing bugs for free while no DLC is planned.</small>}
+          {g.dlc.count < E.MAX_DLC && (
+            <label className="toggle">
+              <input type="checkbox" checked={!!g.dlc.auto} onChange={e => act(st => E.setAutoDlc(st, g.id, e.target.checked))} />
+              Keep making DLC <small className="muted">starts the next one automatically while a support team is assigned{g.dlc.count < E.MAX_DLC ? ` · ${E.MAX_DLC - g.dlc.count} left` : ''}</small>
+            </label>
+          )}
+          {support.length > 0 && !g.dlc.active && <small className="muted">{g.dlc.auto && s.cash < E.dlcCost(s, g) ? 'Waiting for cash to fund the next DLC. Fixing bugs meanwhile.' : 'The support team is fixing bugs for free while no DLC is planned.'}</small>}
         </div>
       )}
     </div>

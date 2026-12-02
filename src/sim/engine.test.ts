@@ -551,3 +551,13 @@ test('port all: fills every missing platform, newest first, within budget', () =
   E.portAll(s)
   expect(E.allPorts(s)).toHaveLength(0)
 })
+
+test('auto DLC keeps a support team shipping DLC until the cap', () => {
+  const s = rich()
+  const gm = ship(s)
+  for (const e of s.employees) e.assignment = `support:${gm.id}`
+  E.setAutoDlc(s, gm.id, true)
+  run(s, 7 * 52 * 6)
+  expect(gm.dlc.count).toBe(E.MAX_DLC)
+  expect(gm.dlc.active).toBe(false)
+})
