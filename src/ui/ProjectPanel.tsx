@@ -15,6 +15,8 @@ const AREA_LABEL: Record<Area, string> = { gameplay: 'Gameplay', story: 'Story',
 const comboWord = (topic: string, genre: string) => (E.comboFit(topic, genre) === 1 ? 'Great' : E.comboFit(topic, genre) > 0.5 ? 'Okay' : 'Poor')
 const hintOf = (parts: (string | false)[]) => parts.filter(Boolean).join(' · ') || undefined
 const even = () => Object.fromEntries(AREAS.map(a => [a, 50])) as Record<Area, number>
+/** Slider values that exactly match what a genre's players want (100% focus fit). */
+const idealAlloc = (genre: string) => Object.fromEntries(AREAS.map(a => [a, GENRE_BY_ID[genre].ideal[a] * 100])) as Record<Area, number>
 
 function FocusSliders({ alloc, onChange }: { alloc: Record<Area, number>; onChange: (a: Record<Area, number>) => void }) {
   const total = AREAS.reduce((s, a) => s + alloc[a], 0) || 1
@@ -92,7 +94,8 @@ function Planner({ s, preset, clearPreset, onDone }: { s: State; preset: Preset 
   const [genre, setGenre] = useState(ref?.genre ?? genres[0])
   const [size, setSize] = useState<SizeId>(ref && sizes.includes(ref.size) ? ref.size : 'small')
   const [platforms, setPlatforms] = useState<string[]>(['pc'])
-  const [alloc, setAlloc] = useState(() => (ref ? Object.fromEntries(AREAS.map(a => [a, GENRE_BY_ID[ref.genre].ideal[a] * 100])) as Record<Area, number> : even()))
+  const [manualAlloc, setAlloc] = useState(() => (ref ? idealAlloc(ref.genre) : even()))
+  const [autoFocus, setAutoFocus] = useState(() => E.has(s, 'analytics'))
   const [mmoModel, setMmoModel] = useState<MmoModel>('sub')
   const [publisher, setPublisher] = useState<string>('')
   const [engineId, setEngineId] = useState<number | null>(null)
@@ -100,6 +103,7 @@ function Planner({ s, preset, clearPreset, onDone }: { s: State; preset: Preset 
   const [err, setErr] = useState<string | null>(null)
 
   const locked = !!ref
+  const alloc = autoFocus && E.has(s, 'analytics') ? idealAlloc(genre) : manualAlloc
   const spec: E.ProjectSpec = {
     name, topic, genre, size: preset?.kind === 'remaster' && ref ? ref.size : size,
     platforms: platforms.filter(id => plats.some(p => p.id === id)), alloc, mmoModel,
@@ -205,7 +209,13 @@ function Planner({ s, preset, clearPreset, onDone }: { s: State; preset: Preset 
       </fieldset>
       <fieldset>
         <legend>Development focus</legend>
-        <FocusSliders alloc={alloc} onChange={setAlloc} />
+        {E.has(s, 'analytics') && (
+          <label className="toggle">
+            <input type="checkbox" checked={autoFocus} onChange={e => setAutoFocus(e.target.checked)} />
+            Auto focus <small className="muted">sets the sliders to exactly what {GENRE_BY_ID[genre].name} players want, and follows genre changes. Moving a slider turns it off.</small>
+          </label>
+        )}
+        <FocusSliders alloc={alloc} onChange={a => { setAutoFocus(false); setAlloc(a) }} />
         {E.has(s, 'analytics') ? (
           <p className="hint"><Icon name="chart" /> Focus fit for {GENRE_BY_ID[genre].name}: <b>{pct(E.genreFit(norm, genre))}</b> <small className="muted">(how well your sliders match what {GENRE_BY_ID[genre].name} players want)</small> · {TOPIC_BY_ID[topic].name} + {GENRE_BY_ID[genre].name}: <b>{comboWord(topic, genre).toLowerCase()} match</b></p>
         ) : <p className="hint muted">Research Player Analytics to see how well your focus and topic suit the genre.</p>}
@@ -342,7 +352,14 @@ function ProjectDetail({ s, p }: { s: State; p: Project }) {
         </div>
       </div>
       <RivalWatch s={s} genre={p.genre} />
-      <h3>Focus <small className="muted">(adjustable mid-development)</small></h3>
+      <div className="row between">
+        <h3>Focus <small className="muted">(adjustable mid-development)</small></h3>
+        {E.has(s, 'analytics') && (
+          <button className="small" disabled={E.genreFit(p.alloc, p.genre) > 0.999} onClick={() => act(st => E.setAlloc(st, p.id, idealAlloc(p.genre)))}>
+            <Icon name="chart" size={14} /> {E.genreFit(p.alloc, p.genre) > 0.999 ? 'Perfect focus' : `Auto focus · fit ${pct(E.genreFit(p.alloc, p.genre))}`}
+          </button>
+        )}
+      </div>
       <FocusSliders alloc={Object.fromEntries(AREAS.map(a => [a, p.alloc[a] * 100])) as Record<Area, number>} onChange={a => act(st => E.setAlloc(st, p.id, a))} />
       <div className="row end">
         <button className="danger ghost" onClick={() => ask('Cancel this project? Spent budget is lost.', () => act(st => E.cancelProject(st, p.id)))}>Cancel project</button>
