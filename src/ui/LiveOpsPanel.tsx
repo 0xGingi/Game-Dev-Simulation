@@ -3,7 +3,7 @@ import { MMO_EVENTS, MMO_FEATURES, REGIONS, SERVER_TIERS, type MmoEffects } from
 import * as E from '../sim/engine'
 import type { Game, State } from '../sim/types'
 import { act } from '../store'
-import { Bar, Spark, Stat } from './bits'
+import { Bar, NumberField, Spark, Stat } from './bits'
 import { EsportsBox } from './EsportsBox'
 import { money, num, pct } from './format'
 import { Icon } from './icons'
@@ -204,11 +204,7 @@ function Servers({ s, g }: { s: State; g: Game }) {
           <div key={r.id} className="region">
             <span>{r.name}</span>
             <Bar value={load} max={1.5} color={load > 1 ? 'var(--bad)' : load > 0.85 ? 'var(--ok)' : 'var(--good)'} label={`${pct(load)} · ${num(E.regionPlayers(m, r.id))}`} />
-            <span className="row">
-              <button onClick={() => act(st => E.setServers(st, g.id, r.id, n - 1))} aria-label={`Fewer ${r.name} servers`}>−</button>
-              <b className="count">{n}</b>
-              <button onClick={() => act(st => E.setServers(st, g.id, r.id, n + 1))} aria-label={`More ${r.name} servers`}>+</button>
-            </span>
+            <NumberField value={n} min={1} max={9999} stepper label={`${r.name} servers`} onChange={v => act(st => E.setServers(st, g.id, r.id, v))} />
           </div>
         )
       })}

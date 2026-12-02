@@ -3,7 +3,7 @@ import { GENRE_BY_ID, SIZE_BY_ID, TOPIC_BY_ID } from '../sim/data'
 import * as E from '../sim/engine'
 import type { Game, State } from '../sim/types'
 import { act } from '../store'
-import { Bar, Score, Spark, Stat } from './bits'
+import { Bar, NumberField, Score, Spark, Stat } from './bits'
 import { money, num, pct } from './format'
 import { EsportsBox } from './EsportsBox'
 import type { Preset } from './ProjectPanel'
@@ -47,7 +47,7 @@ function GameCard({ s, g, onPlan }: { s: State; g: Game; onPlan: (p: Preset) => 
       </div>
       <div className="row wrap actions">
         {!g.mmo && <>
-          <label className="inline">Price $<input type="number" min={1} max={200} value={g.price} onChange={e => act(st => E.setPrice(st, g.id, +e.target.value))} /></label>
+          <label className="inline">Price $<NumberField value={g.price} min={1} max={200} label={`${g.name} price`} onChange={v => act(st => E.setPrice(st, g.id, v))} /></label>
           <button disabled={g.discountCooldown > 0} onClick={() => act(st => E.discount(st, g.id))}>
             <Icon name="tag" /> {g.discountWeeks > 0 ? 'On sale!' : g.discountCooldown > 0 ? `Sale cooldown ${g.discountCooldown}w` : '50% off sale'}
           </button>

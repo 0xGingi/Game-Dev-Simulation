@@ -561,3 +561,14 @@ test('auto DLC keeps a support team shipping DLC until the cap', () => {
   expect(gm.dlc.count).toBe(E.MAX_DLC)
   expect(gm.dlc.active).toBe(false)
 })
+
+test('typing a big server count buys as many as you can afford', () => {
+  const { s, gm, m } = liveMmo()
+  const each = E.serverCost(s, m) * 2
+  s.cash = each * 3.5
+  E.setServers(s, gm.id, 'na', m.regions.na + 100)
+  expect(m.regions.na).toBe(1 + 3)
+  expect(s.log.at(-1)!.text).toContain('Only enough cash for 3')
+  E.setServers(s, gm.id, 'na', 2) // scaling down is free
+  expect(m.regions.na).toBe(2)
+})

@@ -3,7 +3,7 @@ import { CONSOLE_TIERS } from '../sim/data'
 import * as E from '../sim/engine'
 import type { Console, State } from '../sim/types'
 import { act } from '../store'
-import { Spark, Stat } from './bits'
+import { NumberField, Spark, Stat } from './bits'
 import { money, num } from './format'
 import { Icon } from './icons'
 import { ask } from './ask'
@@ -31,7 +31,7 @@ function Designer({ s }: { s: State }) {
           <Select<E.Tier> value={tier} onChange={t => { setTier(t); setPrice(E.refPrice(s, t)) }}
             options={TIERS.map(t => ({ value: t, label: CONSOLE_TIERS[t].name, hint: `R&D ${money(E.consoleRnd(s, t, backCompat))} · ${CONSOLE_TIERS[t].mmo ? 'supports online games' : 'no online games'}` }))} />
         </label>
-        <label>Price $<input type="number" min={49} max={1999} value={price} onChange={e => setPrice(+e.target.value)} /></label>
+        <label>Price $<NumberField value={price} min={49} max={1999} label="Console price" onChange={setPrice} /></label>
       </div>
       {s.consoles.length > 0 && (
         <div className="row wrap">
@@ -79,7 +79,7 @@ function ConsoleCard({ s, c }: { s: State; c: Console }) {
       <Spark data={c.history.slice(-104)} color={c.color} />
       {!c.retired && (
         <div className="row wrap actions">
-          <label className="inline">Price $<input type="number" min={49} max={1999} value={c.price} onChange={e => act(st => E.setConsolePrice(st, c.id, +e.target.value))} /></label>
+          <label className="inline">Price $<NumberField value={c.price} min={49} max={1999} label={`${c.name} price`} onChange={v => act(st => E.setConsolePrice(st, c.id, v))} /></label>
           <span className="muted">unit cost {money(c.unitCost)} · hype {Math.round(c.hype)}</span>
           <button disabled={s.cash < E.consoleAdCost(s)} onClick={() => act(st => E.advertiseConsole(st, c.id))}><Icon name="tv" /> Ad blitz <small>{money(E.consoleAdCost(s))}</small></button>
           {w >= c.launchWeek && <button className="danger ghost" onClick={() => ask(`Discontinue the ${c.name}?`, () => act(st => E.retireConsole(st, c.id)))}>Discontinue</button>}

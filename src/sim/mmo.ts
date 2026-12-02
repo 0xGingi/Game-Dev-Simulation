@@ -187,9 +187,11 @@ export function setServers(s: State, id: number, region: string, n: number) {
   n = clamp(Math.round(n), 1, 9999)
   const cur = m.regions[region]
   if (n > cur) {
-    const cost = (n - cur) * serverCost(s, m) * 2
-    if (s.cash < cost) return
-    spend(s, cost, 'servers')
+    const each = serverCost(s, m) * 2 // setup cost per new server
+    const afford = Math.max(0, Math.floor(s.cash / each))
+    if (afford < n - cur) log(s, `Only enough cash for ${afford} more ${REGION_BY_ID[region].name} server${afford === 1 ? '' : 's'}.`, 'bad')
+    n = cur + Math.min(n - cur, afford)
+    spend(s, (n - cur) * each, 'servers')
   }
   m.regions[region] = n
 }

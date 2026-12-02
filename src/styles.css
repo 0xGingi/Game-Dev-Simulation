@@ -100,7 +100,6 @@ select, input:not([type=checkbox]):not([type=radio]):not([type=range]) {
   font-size: 16px;
 }
 select:focus-visible, input:focus-visible { outline: 3px solid var(--gold); outline-offset: 0; }
-input[type=number] { width: 76px !important; }
 input[type=checkbox] {
   appearance: none; width: 18px; height: 18px; margin: 0; flex: none;
   border: 3px solid var(--ink); background: #fffaf0; cursor: pointer;
@@ -360,6 +359,9 @@ section h3 { margin-top: 14px; }
 .region.closed { grid-template-columns: 1fr auto; color: var(--muted); }
 .region .count { font-size: 20px; min-width: 24px; }
 .region button { padding: 0 8px 3px; }
+.numfield { display: inline-flex; align-items: center; gap: 4px; vertical-align: middle; }
+.numfield input { width: 72px !important; text-align: center; padding: 4px 6px !important; } /* beat the generic text-input rule */
+.numfield button { padding: 0 8px 3px; }
 .milestones { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; }
 .milestone { display: grid; grid-template-columns: 28px 1fr; column-gap: 6px; align-items: center; padding: 8px; border: 3px solid var(--plastic-lo); background: var(--plastic); }
 .milestone span { grid-row: span 2; display: grid; place-items: center; }
