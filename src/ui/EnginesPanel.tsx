@@ -22,7 +22,7 @@ function TechTracks({ s }: { s: State }) {
         return (
           <div key={c.id} className="card research">
             <b>{c.name} <small className="muted">level {lv}/{MAX_ENGINE_LEVEL}</small></b>
-            <Bar value={lv} max={MAX_ENGINE_LEVEL} color={lv >= era ? 'var(--good)' : 'var(--ok)'} label={`era ${era}`} />
+            <Bar value={lv} max={MAX_ENGINE_LEVEL} color={lv >= era ? 'var(--good)' : 'var(--ok)'} label={lv > era ? `ahead · year expects ${era}` : lv === era ? `up to date · year expects ${era}` : `behind · year expects ${era}`} />
             <p className="muted">{c.desc}</p>
             {next
               ? <button disabled={!avail || s.rp < next.rp || s.cash < next.cash} title={why ?? ''} onClick={() => act(st => E.buyResearch(st, next.id))}>
